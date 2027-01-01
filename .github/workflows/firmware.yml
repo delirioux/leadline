@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
 
-concurrency:                              # both pushed at once: one after the other, the last has the newest of both
-  group: firmware
+concurrency:                              # a queue a branch: dev and main pushed together both build (each builds both)
+  group: firmware-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -60,6 +60,9 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    concurrency:                          # one deploy after the other
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
