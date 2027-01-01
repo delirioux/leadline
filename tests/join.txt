@@ -7,6 +7,17 @@ expect nets 1
 tap SEQ
 wait 100
 expect page 2
+turn K1 4
+wait 60
+tap OCT+
+wait 60
+expect picked 69
+tap OCT-
+wait 60
+expect picked 101
+expect muted 0
+turn K1 -4
+wait 60
 turn K4 1
 wait 60
 turn K2 2

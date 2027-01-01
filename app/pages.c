@@ -64,6 +64,11 @@ static void entry_input(uint32_t down, const int32_t *e)
         ent.hide = (uint8_t)!ent.hide;
     if (ent.joining)
         return;
+    if (down & (1u << B_OCTDN | 1u << B_OCTUP)) {   /* small letters, capitals: the same letter stays picked */
+        if (ent.set > 1)
+            ent.at = ent.want = 0;
+        ent.set = down >> B_OCTUP & 1u;
+    }
     if (e[EN_K4]) {
         ent.set = clamp(ent.set + e[EN_K4], 0, CH_SETS - 1);
         ent.at = ent.want = 0;

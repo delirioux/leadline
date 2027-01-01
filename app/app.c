@@ -556,7 +556,7 @@ static void input(void)
     for (k = 0; k < NE; k++)
         any |= e[k] = plat_enc((int)k);
     ui.btn = btn;
-    if (down >> B_OCTDN & 1u)
+    if ((down >> B_OCTDN & 1u) && ui.page != P_ENTRY)   /* (there it is the small letters) */
         mute = (uint8_t)!mute;
     if (down >> B_HOME & 1u) {
         if (ui.page == P_ENTRY) {
@@ -576,7 +576,10 @@ static void input(void)
     }
     if (down || any)
         ui.drawn = 0;
-    lit = mute ? 0u : 1u << B_OCTDN;
+    if (ui.page == P_ENTRY)
+        lit = ent.set == 0 ? 1u << B_OCTDN : ent.set == 1 ? 1u << B_OCTUP : 0u;
+    else
+        lit = mute ? 0u : 1u << B_OCTDN;
     if (ui.page == P_ENTRY ? entry_ready() : ui.page <= P_BT && !HOLD)
         lit |= 1u << B_PLAY;
     if (ui.page == P_ENTRY || ui.page == P_NET || ui.page == P_WIFI)
@@ -635,6 +638,10 @@ int app_expect(const char *what, int *got)
         *got = (int)n_nets;
     else if (!strcmp(what, "page"))
         *got = ui.page;
+    else if (!strcmp(what, "picked"))    /* the character picked */
+        *got = CHARS[ent.set][ent.at];
+    else if (!strcmp(what, "muted"))
+        *got = mute;
     else if (!strcmp(what, "typed"))     /* the password's length */
         *got = (int)ent.n;
     else if (!strcmp(what, "outside"))   /* the last byte of the address outside */

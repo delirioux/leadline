@@ -25,7 +25,7 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 
 ![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
 
-The password: K4 changes between small letters, capitals, digits and signs, K1 goes along them and K2 up and down. SEQ adds the
+The password: OCT- is small letters, OCT+ capitals, and K4 goes on to digits and signs; K1 goes along them and K2 up and down. SEQ adds the
 character, REC wipes one, K3 moves the cursor, FX hides the text, PLAY joins, HOME gives up.
 
 Joined, HOME goes round Wi-Fi, Bluetooth and three more pages:
