@@ -678,22 +678,48 @@ static void input(void)
         lit |= 1u << B_HOME;
     plat_leds(btn | lit, 0);
 }
+/* ---- the start: the logo, while the radio warms up behind it */
+#include "logo.h"
+#define LOGO_MS 1400u
+void app_splash(void)
+{
+    uint32_t y, i, n = 0, c = 0, at = 0;
+    for (y = 0; y < 240u; y += 120u) {
+        cv_begin(240, 120, 0);
+        for (i = 0; i < 240u * 120u; i++, n--) {
+            if (!n) {                    /* the next run: 1 .. 15, or sixteens */
+                uint32_t b = LOGO[at++];
+                c = LOGO_PAL[b & 15u];
+                n = b >> 4 == 15u ? LOGO[at++] * 16u : (b >> 4) + 1u;
+            }
+            cv_px[i] = swap16(c);
+        }
+        cv_blit(0, y);
+    }
+}
 void app_input_only(void)
 {
-    input();
+    if (plat_ms() >= LOGO_MS)
+        input();
     net_poll();
 }
 void app_ui_init(void)
 {
     plat_wifi_mode(WIFI_MODE_MAN);       /* the radio up, nothing joined */
     plat_backlight(4u + 4u * set.bright);
-    lcd_fill(0, 0, 240, 240, T_BACK);
+    if (plat_ms() < LOGO_MS)
+        app_splash();                    /* (still the start: the logo stays) */
+    else
+        lcd_fill(0, 0, 240, 240, T_BACK);
 }
 void app_frame(void)
 {
     uint32_t now = plat_ms();
     int scan;
-    input();
+    if (now < LOGO_MS) {                 /* (the logo stays; the lights run along the buttons) */
+        plat_leds(1u << (now * NB / LOGO_MS), 0);
+    } else
+        input();
     net_poll();
     if (ui.bt)
         bt_poll();
@@ -734,7 +760,7 @@ void app_frame(void)
         set_save();
     else if (set_t && now - set_t >= 3000u)
         set_save();
-    if ((!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
+    if (now >= LOGO_MS && (!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
         static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system};
         ui.drawn = now ? now : 1u;
         page_draw(PAGE[ui.page]);

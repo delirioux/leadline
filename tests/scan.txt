@@ -1,5 +1,7 @@
 # Host simulator checks: one simulated access point is heard, measured, frozen and forgotten; then a crowd
-wait 1500
+wait 700
+shot screen-logo.png
+wait 800
 wifi_air rssi -50
 wifi_net HARBOUR secret123 6
 wait 5000

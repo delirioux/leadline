@@ -7,6 +7,8 @@
 
 #define APP_NAME "LEADLINE"
 #define APP_SPLASH_RGB RGB(79, 209, 197)
+#define APP_SPLASH                       /* the logo while it starts */
+void app_splash(void);
 #define APP_BLOCK 256u
 #define APP_BLE_AT_BOOT 0                /* the scan starts the radio; no Bluetooth of its own */
 
