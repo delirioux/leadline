@@ -8,5 +8,6 @@
   "cheat": "https://delirioux.github.io/leadline/leadline-cheatsheet.pdf",
   "image": "docs/screen-scan.png",
   "color": "#4FD1C5",
-  "sounds": "none"
+  "sounds": "none",
+  "verify": "hub-13e5e6ca"
 }
