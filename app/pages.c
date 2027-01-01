@@ -4,7 +4,7 @@
  * Each draws the whole screen; page_draw runs it once a band, the canvas holding half of it. */
 /* ---- the password */
 #define CH_COLS 7
-static const char *const CHARS[] = {     /* K4 changes the set; seven a row, so they are big */
+static const char *const CHARS[] = {     /* OCT- and OCT+ change the set (KNOB 4 too); seven a row, so they are big */
     "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789", " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
 };
 static const char *const SET_NAME[] = {"abc", "ABC", "123", "#+="};
@@ -61,10 +61,11 @@ static void entry_input(uint32_t down, const int32_t *e)
         ent.hide = (uint8_t)!ent.hide;
     if (ent.joining)
         return;
-    if (down & (1u << B_OCTDN | 1u << B_OCTUP)) {   /* small letters, capitals: the same letter stays picked */
-        if (ent.set > 1)
-            ent.at = ent.want = 0;
-        ent.set = down >> B_OCTUP & 1u;
+    if (down & (1u << B_OCTDN | 1u << B_OCTUP)) {   /* a set to the left, to the right */
+        int32_t to = clamp(ent.set + (down >> B_OCTUP & 1u ? 1 : -1), 0, CH_SETS - 1);
+        if (ent.set + to != 1)           /* (between small letters and capitals the same letter stays picked) */
+            ent.at = to == ent.set ? ent.at : 0, ent.want = ent.at % CH_COLS;
+        ent.set = to;
     }
     if (e[EN_K4]) {
         ent.set = clamp(ent.set + e[EN_K4], 0, CH_SETS - 1);
@@ -105,9 +106,11 @@ static void page_entry(void)
     ssid_text(t, ent.ap.ssid, ent.ap.ssid_len);
     cv_text(6, 3, &FONT_B, t, T_LAB);
     p = put_int(t, ent.n);
-    put(p, ent.n < 8 ? " of 8" : " ");
-    cv_rect(190, 0, 50, 21, T_BACK);
-    text_right(234, 3, t, ent.n >= 8 ? T_GOOD : T_WARN);
+    put(p, " of 8");
+    if (entry_ready())
+        put(t, "PLAY: connect");
+    cv_rect(230 - text_w(&FONT_B, t), 0, 240, 21, T_BACK);
+    text_right(234, 3, t, entry_ready() ? T_GOOD : T_LAB);
     cv_rect(0, 22, 240, 32, T_SEL);
     for (i = 0; i < ent.n; i++)
         t[i] = ent.hide ? '*' : ent.text[i] == ' ' ? '_' : ent.text[i];
@@ -120,6 +123,8 @@ static void page_entry(void)
     }
     x = w > 210 ? 216 - w : 6;
     cv_text(x, 26, &FONT_M, t, T_TEXT);
+    if (!ent.n)
+        cv_text(14, 30, &FONT_B, "KNOB 1 and 2, SEQ adds", T_DIM);
     cv_rect(x + w, 25, 2, 26, T_GOOD);
     for (i = 0; chars[i]; i++) {
         int on = i == ent.at;
@@ -139,9 +144,12 @@ static void page_entry(void)
     else if (ent.msg && ent.msg[0])
         cv_text(6, 221, &FONT_B, ent.msg, T_WARN);
     else {
-        for (i = 0, x = 6; i < CH_SETS; i++)   /* K4's sets */
-            x = cv_text(x, 221, &FONT_B, SET_NAME[i], i == ent.set ? T_GOOD : T_DIM) + 12;
-        text_right(234, 221, entry_ready() ? "PLAY joins" : "SEQ adds", entry_ready() ? T_GOOD : T_LAB);
+        cv_text(6, 221, &FONT_B, "OCT-", ent.set ? T_TEXT : T_DIM);
+        text_right(234, 221, "OCT+", ent.set < CH_SETS - 1 ? T_TEXT : T_DIM);
+        for (i = 0, w = 0; i < CH_SETS; i++)
+            w += text_w(&FONT_B, SET_NAME[i]) + (i ? 12 : 0);
+        for (i = 0, x = 120 - w / 2; i < CH_SETS; i++)
+            x = cv_text(x, 221, &FONT_B, SET_NAME[i], i == ent.set ? T_GOOD : T_LAB) + 12;
     }
 }
 

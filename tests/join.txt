@@ -18,6 +18,26 @@ tap OCT-
 wait 60
 expect picked 101
 expect muted 0
+tap OCT+
+wait 60
+tap OCT+
+wait 60
+expect picked 48
+tap OCT+
+wait 60
+expect picked 32
+tap OCT+
+wait 60
+expect picked 32
+tap OCT-
+wait 60
+tap OCT-
+wait 60
+tap OCT-
+wait 60
+expect picked 97
+turn K1 4
+wait 60
 turn K1 -4
 wait 60
 turn K4 1

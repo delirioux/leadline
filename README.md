@@ -4,7 +4,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network works there too. The newer pages have only run in the simulator.
+**Version 1.0.** Made and tried on one FM-1, so it may have rough edges: install it at your own risk.
 
 ![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
@@ -35,8 +35,8 @@ Each network and device pings as it is heard: the stronger, the higher and loude
 
 ![The password](docs/screen-password.png)
 
-KNOB 1 goes along the characters and KNOB 2 up and down. OCT- is small letters, OCT+ capitals, KNOB 4 goes on to digits and signs. SEQ adds
-the character, REC wipes one, KNOB 3 moves the cursor, FX hides the text, PLAY connects. WPA2 networks only.
+KNOB 1 goes along the characters and KNOB 2 up and down. OCT+ goes on through small letters, capitals, digits and signs, OCT- goes back. SEQ
+adds the character, REC wipes one, KNOB 3 moves the cursor, FX hides the text, PLAY connects. WPA2 networks only.
 
 The network and its password are kept in memory only: switched off, the FM-1 has forgotten them. Only connect to and scan networks you
 may use: a sweep can show up in a network's monitoring.
@@ -58,10 +58,12 @@ The main page now begins with the verdict, such as "All good", or what is wrong 
 
 ## System
 
-![System](docs/screen-system.png)
+![System](docs/screen-system.png) ![About](docs/screen-about.png)
 
-The theme, the sound and the brightness, kept when the FM-1 goes off. Themes: Leadline, Colour-blind (blue and orange), Black and white,
-Daylight and Night. Whatever the theme, a warning also has a "!".
+The theme, the sound and the brightness, kept when the FM-1 goes off. About shows who made it all; KNOB 1 scrolls.
+
+Themes: Leadline, Black and white, Daylight, Night, and one for each kind of colour blindness: Deuteranopia (green-blind), Protanopia
+(red-blind) and Tritanopia (blue-blind). Black and white is for who sees no colour at all. Whatever the theme, a warning also has a "!".
 
 ## Install
 

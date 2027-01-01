@@ -3,7 +3,7 @@
 /* How it looks: the settings kept, the themes, the text in three sizes, the rows of every list (the picked one big).
  * No meaning by colour alone: a warning has its sign, a line in a graph its name. */
 #define SET_MAGIC 0x4C45u
-static struct { uint16_t magic; uint8_t ver, theme, silent, bright; } set = {SET_MAGIC, 1, 0, 0, 3};
+static struct { uint16_t magic; uint8_t ver, theme, silent, bright; } set = {SET_MAGIC, 2, 0, 0, 3};
 static uint32_t set_t;                   /* ms of the last change not yet saved, 0 none */
 
 struct theme {
@@ -13,10 +13,15 @@ struct theme {
 static const struct theme THEME[] = {
     {"Leadline", "teal on black", 0, 0xFFFF, RGB(190, 190, 198), RGB(125, 125, 135), RGB(50, 50, 58), RGB(34, 40, 48),
      RGB(79, 209, 197), RGB(255, 138, 61), RGB(96, 165, 250), RGB(242, 209, 107), RGB(181, 140, 255), RGB(28, 74, 70), RGB(110, 60, 30), 0},
-    /* blue against orange and yellow: apart for red-green and for blue-yellow blindness (Okabe and Ito's colours) */
-    {"Colour-blind", "blue and orange", 0, 0xFFFF, RGB(200, 200, 205), RGB(130, 130, 138), RGB(55, 55, 62), RGB(32, 38, 52),
-     RGB(86, 180, 233), RGB(230, 159, 0), RGB(204, 121, 167), RGB(240, 228, 66), RGB(213, 94, 0), RGB(24, 62, 88), RGB(105, 72, 0), 0},
-    {"Black and white", "the most contrast", 0, 0xFFFF, 0xFFFF, RGB(170, 170, 170), RGB(110, 110, 110), RGB(45, 45, 45),
+    /* a kind of colour blindness each: good, warning and the graph's lines far apart as that eye sees them (computed with
+     * Machado's model; the blue and orange are Okabe and Ito's) */
+    {"Deuteranopia", "green-blind: blue, orange", 0, 0xFFFF, RGB(200, 200, 205), RGB(130, 130, 138), RGB(55, 55, 62), RGB(32, 38, 52),
+     RGB(86, 180, 233), RGB(230, 159, 0), RGB(225, 225, 235), RGB(240, 228, 66), RGB(200, 90, 0), RGB(24, 62, 88), RGB(105, 72, 0), 0},
+    {"Protanopia", "red-blind: blue, yellow", 0, 0xFFFF, RGB(200, 200, 205), RGB(130, 130, 138), RGB(55, 55, 62), RGB(32, 38, 52),
+     RGB(70, 165, 240), RGB(255, 210, 50), RGB(205, 205, 255), RGB(255, 240, 170), RGB(170, 140, 30), RGB(20, 58, 92), RGB(112, 92, 16), 0},
+    {"Tritanopia", "blue-blind: teal, red", 0, 0xFFFF, RGB(200, 200, 205), RGB(130, 130, 138), RGB(55, 55, 62), RGB(36, 42, 46),
+     RGB(0, 205, 190), RGB(255, 90, 90), RGB(255, 190, 205), RGB(245, 245, 245), RGB(205, 50, 90), RGB(0, 72, 66), RGB(112, 34, 40), 0},
+    {"Black and white", "no colour, most contrast", 0, 0xFFFF, 0xFFFF, RGB(170, 170, 170), RGB(110, 110, 110), RGB(45, 45, 45),
      0xFFFF, 0xFFFF, 0xFFFF, RGB(175, 175, 175), RGB(115, 115, 115), RGB(70, 70, 70), RGB(150, 150, 150), 0},
     {"Daylight", "dark on white", 0xFFFF, 0, RGB(60, 60, 66), RGB(125, 125, 130), RGB(190, 190, 195), RGB(222, 232, 236),
      RGB(0, 110, 104), RGB(190, 70, 0), RGB(20, 80, 190), RGB(150, 110, 0), RGB(115, 60, 190), RGB(170, 215, 210), RGB(245, 195, 160), 0xFFFF},
@@ -44,8 +49,12 @@ static void set_save(void)
 static void set_load(void)
 {
     uint8_t b[sizeof set];
-    if (plat_store_load(OBJ_SETTINGS, b, sizeof b) == (int)sizeof b && b[0] == (SET_MAGIC & 255u) && b[1] == SET_MAGIC >> 8 && b[2] == 1u)
+    if (plat_store_load(OBJ_SETTINGS, b, sizeof b) == (int)sizeof b && b[0] == (SET_MAGIC & 255u) && b[1] == SET_MAGIC >> 8 && (b[2] == 1u || b[2] == 2u)) {
         memcpy(&set, b, sizeof b);
+        if (set.ver == 1u && set.theme > 1u)
+            set.theme += 2u;             /* (0.7 had one theme for colour blindness, three now) */
+        set.ver = 2;
+    }
     if (set.theme >= THEMES)
         set.theme = 0;
     if (set.bright > 3u)

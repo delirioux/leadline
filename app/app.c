@@ -30,7 +30,7 @@ static struct net list[2][NET_MAX];      /* Wi-Fi, Bluetooth */
 static uint32_t count[2];
 #define nets list[ui.bt]
 #define n_nets count[ui.bt]
-enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS };
+enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS, P_ABOUT };
 static struct {
     uint8_t page, joined;                /* joined: an address, the measuring runs */
     uint32_t lost_t;                     /* the network went: said for a moment */
@@ -82,7 +82,7 @@ static void ping_start(uint32_t k)
     voice[v].inc = INC[k % 5u] << (k / 5u);
     voice[v].ph = 0;
     voice[v].env = 1u << 24;
-    voice[v].amp = 10u + 2u * k;         /* (70 ms apart, the loudest together reach half scale) */
+    voice[v].amp = 4u + k * 2u / 3u;     /* (1.0: 9 dB softer than it was) */
     voice[v].at = 0;
 }
 void app_init(void) { set_load(); }
@@ -112,7 +112,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 y = y * (int32_t)voice[v].at++ >> 6;
             s += y * (int32_t)voice[v].amp;
             voice[v].ph += voice[v].inc;
-            voice[v].env -= voice[v].env >> 13;                  /* falls to a third in 0.19 s */
+            voice[v].env -= voice[v].env >> 11;                  /* falls to a third in 0.05 s: a tick more than a tone */
             if (voice[v].env < 1u << 14)
                 voice[v].env = 0;
         }
@@ -452,6 +452,7 @@ static void home_open(void)
     }
 }
 
+#include "about.c"
 /* ---- the system page */
 enum { S_THEME, S_SOUND, S_BRIGHT, S_ABOUT, S_ROWS };
 static void page_system(void)
@@ -474,8 +475,7 @@ static void page_system(void)
             r.sub = "of the screen";
         } else {
             r.right = APP_VERSION;
-            r.sub = "GPL-3.0";
-            r.sub2 = "github.com/delirioux";
+            r.sub = "who made it";
         }
         y = row_draw(y, i == ui.ssel, &r);
     }
@@ -483,7 +483,7 @@ static void page_system(void)
         const uint16_t C[] = {T_TEXT, T_GOOD, T_WARN, T_BT, TH.two, TH.three};
         cv_rect(8 + i * 38, y + 8, 32, 14, C[i]);
     }
-    foot(ui.ssel == S_ABOUT ? 0 : "change", "HOME: back");
+    foot(ui.ssel == S_ABOUT ? "open" : "change", "HOME: back");
 }
 static void sys_ok(void)
 {
@@ -494,8 +494,11 @@ static void sys_ok(void)
     else if (ui.ssel == S_BRIGHT) {
         set.bright = (uint8_t)((set.bright + 1u) % 4u);
         plat_backlight(4u + 4u * set.bright);
-    } else
+    } else {
+        about_top = 0;
+        page_go(P_ABOUT);
         return;
+    }
     set_changed();
 }
 
@@ -604,7 +607,7 @@ static void net_poll(void)
 /* ---- input and the main loop */
 static void back(void)                   /* HOME: one step */
 {
-    page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_QUAL && lan.from_list ? P_LAN : P_HOME);
+    page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_QUAL && lan.from_list ? P_LAN : ui.page == P_ABOUT ? P_SYS : P_HOME);
 }
 static void list_input(uint32_t btn, uint32_t down, int32_t e)
 {
@@ -654,6 +657,8 @@ static void input(void)
         list_input(btn, down, turn);
     } else if (ui.page == P_LAN) {
         dev_input(down, turn);
+    } else if (ui.page == P_ABOUT) {
+        about_top = clamp(about_top + turn, 0, ABOUT_N - ABOUT_VIS);
     } else if (ui.page == P_SYS) {
         ui.ssel = clamp(ui.ssel + turn, 0, S_ROWS - 1);
         if (ok)
@@ -668,12 +673,12 @@ static void input(void)
     if (down || any)
         ui.drawn = 0;
     if (ui.page == P_ENTRY)
-        lit = (ent.set == 0 ? 1u << B_OCTDN : ent.set == 1 ? 1u << B_OCTUP : 0u) | (entry_ready() ? 1u << B_PLAY : 0u) |
+        lit = (ent.set ? 1u << B_OCTDN : 0u) | (ent.set < CH_SETS - 1 ? 1u << B_OCTUP : 0u) | (entry_ready() ? 1u << B_PLAY : 0u) |
               (ent.joining ? 0u : 1u << B_SEQ) | (ent.n ? 1u << B_REC : 0u);
     else
         lit = (mute ? 0u : 1u << B_OCTDN) |
               (ui.page == P_HOME || ((ui.page == P_WIFI || ui.page == P_BT) && n_nets) || (ui.page == P_LAN && dv.n) ||
-               (ui.page == P_SYS && ui.ssel != S_ABOUT) ? 1u << B_SEQ : 0u);
+               ui.page == P_SYS ? 1u << B_SEQ : 0u);
     if (ui.page != P_HOME)
         lit |= 1u << B_HOME;
     plat_leds(btn | lit, 0);
@@ -761,7 +766,7 @@ void app_frame(void)
     else if (set_t && now - set_t >= 3000u)
         set_save();
     if (now >= LOGO_MS && (!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
-        static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system};
+        static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system, page_about};
         ui.drawn = now ? now : 1u;
         page_draw(PAGE[ui.page]);
     }
@@ -802,7 +807,13 @@ int app_expect(const char *what, int *got)
         *got = (int)count[0];
     else if (!strcmp(what, "bt_count"))
         *got = (int)count[1];
-    else if (!strcmp(what, "theme"))
+    else if (!strcmp(what, "about_end"))
+        *got = about_top == ABOUT_N - ABOUT_VIS;
+    else if (!strcmp(what, "about_wide")) {   /* lines too long for the screen */
+        int32_t i;
+        for (i = 0, *got = 0; i < ABOUT_N; i++)
+            *got += text_w(&FONT_B, ABOUT[i]) > 222;
+    } else if (!strcmp(what, "theme"))
         *got = set.theme;
     else if (!strcmp(what, "following"))
         *got = ui.track != 0;
