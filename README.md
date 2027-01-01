@@ -4,13 +4,15 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Version 1.0.** Made and tried on one FM-1, so it may have rough edges: install it at your own risk.
+**Version 1.1.** Made and tried on one FM-1, so it may have rough edges: install it at your own risk.
 
 ![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
 (All screens here have made-up networks and devices.)
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
+
+![Cheat sheet](docs/leadline-cheatsheet.png)
 
 ## Three things to know
 

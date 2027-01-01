@@ -58,4 +58,16 @@ if n != 1:
 open(p, "w", encoding="utf-8").write(s)
 P
 rm -f "$OUT"/firmware/m-bootloader-*
+# the cheat sheet, shown on the page itself (the landing text knows links only)
+cp "$D/docs/leadline-cheatsheet.png" "$OUT/"
+python3 - "$OUT/index.html" <<'P'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+a = '<a href="leadline-cheatsheet.png">Cheat sheet</a>'
+if s.count(a) != 1:
+    sys.exit(f"{p}: the link to the cheat sheet not found")
+s = s.replace(a, a.replace(">Cheat sheet<", '><img src="leadline-cheatsheet.png" alt="Cheat sheet: the buttons, the menu and the password entry" style="width:100%;height:auto;border-radius:10px"><'))
+open(p, "w", encoding="utf-8").write(s)
+P
 python3 "$(dirname "$0")/dark_site.py" "$OUT"

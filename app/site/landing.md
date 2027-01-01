@@ -14,6 +14,8 @@ on it now. Save what you want to keep with that firmware's own backup before you
 - The [source](https://github.com/delirioux/leadline) is under GPL-3.0, built on
   [fm1-base](https://github.com/charlesvestal/fm1-base).
 
+[Cheat sheet](leadline-cheatsheet.png)
+
 KNOB 1 chooses, SEQ is OK, HOME goes back. It lists the Wi-Fi networks and Bluetooth devices around you; connected to a WPA2 network it
 tells how good the connection is, keeps every dropout, lists the devices and their open ports, tests the DNS and the route, and puts it all in
 a QR code for your phone. The network and its password are forgotten when the
