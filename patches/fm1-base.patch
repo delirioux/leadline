@@ -25,10 +25,14 @@ index 02c4912..5b6471e 100644
          if (now - wc.t0 >= (wc.quick || wc.scan_once || wc_req.on || !wc.sweeps ? WC_HOME_MS : WC_HOME_BG_MS)) {
              wc.t0 = now;
 diff --git a/include/plat.h b/include/plat.h
-index 4108af6..04c341d 100644
+index 4108af6..18b9b4c 100644
 --- a/include/plat.h
 +++ b/include/plat.h
-@@ -469,6 +469,7 @@ struct plat_wifi_ap {                  /* an access point heard (wifi_nets.h str
+@@ -466,9 +466,11 @@ struct plat_wifi_ap {                  /* an access point heard (wifi_nets.h str
+     uint8_t ch, ssid_len, sec;         /* sec: PLAT_WIFI_SEC_* */
+     int8_t rssi;
+     uint8_t ssid[32];
++    int8_t wide;                       /* 40 MHz: the second half above (1) or below (-1) ch; 0: 20 MHz */
  };
  enum { PLAT_WIFI_SEC_OTHER, PLAT_WIFI_SEC_PSK, PLAT_WIFI_SEC_OPEN };   /* PSK: WPA2-PSK with CCMP (the one joined) */
  int plat_wifi_found_ap(int i, struct plat_wifi_ap *a);   /* the scan's table, strongest first; 0 = none */
@@ -102,3 +106,28 @@ index 8f307a9..3f54ccd 100644
      void (*on_addr)(void *ctx, uint32_t ip);   /* DHCP bound: our address */
      void *ctx;                             /* for both */
      struct wifi_arp_entry arp_tbl[4];
+diff --git a/wifi/wifi_nets.c b/wifi/wifi_nets.c
+index 2aad8d3..8f52819 100644
+--- a/wifi/wifi_nets.c
++++ b/wifi/wifi_nets.c
+@@ -281,6 +281,8 @@ int wn_parse_beacon(const uint8_t *f, uint32_t len, uint8_t ch, int8_t rssi, str
+             }
+         } else if (id == 3u && l == 1u && b[0] >= 1u && b[0] <= 14u) {
+             out->ch = b[0];                             /* DS parameter: the AP's own channel beats where we heard it */
++        } else if (id == 61u && l >= 2u) {              /* HT operation: the secondary channel, and whether it is in use */
++            out->wide = (int8_t)(!(b[1] & 4u) ? 0 : (b[1] & 3u) == 1u ? 1 : (b[1] & 3u) == 3u ? -1 : 0);
+         } else if (id == 48u) {
+             rsn = wn_rsn_psk(b, l);
+             out->sec = rsn ? WN_SEC_PSK : WN_SEC_OTHER;
+diff --git a/wifi/wifi_nets.h b/wifi/wifi_nets.h
+index cc33015..cc38057 100644
+--- a/wifi/wifi_nets.h
++++ b/wifi/wifi_nets.h
+@@ -99,6 +99,7 @@ struct wn_ap {
+     uint8_t ch, ssid_len, sec;
+     int8_t rssi;                         /* the receive header's RSSI byte (dBm, signed) */
+     uint8_t ssid[WN_SSID_MAX];
++    int8_t wide;                         /* 40 MHz: the second 20 MHz above (1) or below (-1) ch; 0: 20 MHz */
+ };
+ struct wn_scan {
+     uint8_t n;

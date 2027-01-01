@@ -4,7 +4,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
+![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![One network](docs/screen-channel.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
 (All screens here have made-up networks and devices.)
 
@@ -31,7 +31,8 @@ The main page counts the **Wi-Fi** networks and **Bluetooth** devices around, in
   kind. SEQ follows one by ear. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs. A phone changes its address
   now and then, so it can show up twice, and mostly without a name
 
-- **Channels**: how many networks are on each channel, how strong, and which of 1, 6 and 11 is the quietest
+- **Channels**: an arc for each network, as high as it is strong and as wide as the band it takes (20 or 40 MHz), and which of 1, 6 and 11 is
+  the quietest. KNOB 1 picks one: its name, channel and width
 
 Each network and device pings as it is heard: the stronger, the higher and louder. REC held follows the picked one only: the radio then stays
 on its channel, so it pings several times a second and you can walk towards it by ear.

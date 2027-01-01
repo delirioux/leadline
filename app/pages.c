@@ -106,7 +106,7 @@ static void page_entry(void)
     ssid_text(t, ent.ap.ssid, ent.ap.ssid_len);
     cv_text(6, 3, &FONT_B, t, T_LAB);
     p = put_int(t, ent.n);
-    put(p, " of 8");
+    put(p, ent.n < 8 ? " of 8" : "");
     if (entry_ready())
         put(t, "PLAY: connect");
     cv_rect(230 - text_w(&FONT_B, t), 0, 240, 21, T_BACK);

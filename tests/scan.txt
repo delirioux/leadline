@@ -75,6 +75,11 @@ expect crowd 48
 expect best_channel 11
 wait 300
 shot screen-channels.png
+turn K1 4
+wait 300
+shot screen-channel.png
+turn K1 -9
+wait 200
 tap HOME
 wait 300
 turn K1 1

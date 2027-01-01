@@ -596,6 +596,7 @@ static void crowd(uint32_t count, uint32_t wobble)
         a.bssid[0] = 2;
         a.bssid[5] = (uint8_t)i;
         a.ch = CH[i % 10u];
+        a.wide = (int8_t)(i % 10u == 3u ? 1 : i % 10u == 7u ? -1 : 0);
         a.sec = (uint8_t)(i % 10u == 1u ? PLAT_WIFI_SEC_OPEN : i % 10u == 3u ? PLAT_WIFI_SEC_OTHER : PLAT_WIFI_SEC_PSK);
         a.rssi = (int8_t)(-41 - (int)i * 9 / 10 - (int)(i % 10u) * 3 + (wobble ? (int)((wobble * 7u + i * 5u) % 9u) - 4 : 0));
         a.ssid_len = (uint8_t)strlen(NAME[i % 10u]);
@@ -774,6 +775,8 @@ static void input(void)
             page_go(P_PORTS);
         else if (ok)
             dev_quality();
+    } else if (ui.page == P_CHAN) {
+        chan_turn(turn);
     } else if (ui.page == P_LONG) {
         lt.top += turn;
     } else if (ui.page == P_PORTS || ui.page == P_ROUTE) {
