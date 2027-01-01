@@ -35,8 +35,9 @@ The main page counts the **Wi-Fi** networks and **Bluetooth** devices around, in
 - **Bluetooth**, with KNOB 2 for the other lists. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs
   - **Bluetooth**: every Low Energy device that says something, by name where it gives one, else by kind or maker. SEQ opens one: how often
     it speaks, since when, and its signal over the last minute; SEQ again follows it by ear. A phone changes its address now and then
-  - **Trackers**: AirTags and other Find My, Google, Samsung, Tile and Chipolo tags, and for how long each has been near; orange after ten
-    minutes. Earbuds and phones can show up here too, and a tag changes its address now and then, which starts its time again
+  - **Trackers**: AirTags and other Find My tags away from their owner, Google, Samsung, Tile and Chipolo tags, and for how long each has been
+    near; orange after ten minutes. iPhones, Macs and AirPods use Find My too, and a tag can be with its owner: those are in the first list
+    only. A tag changes its address now and then, which starts its time again
   - **Ready to pair**: classic Bluetooth, such as speakers, headphones and cars. Only what is in pairing mode answers
   - **Who asks**: phones and computers that look for a device or connect to one
 - **Channels**: an arc for each network, as high as it is strong and as wide as the band it takes (20 or 40 MHz), and which of 1, 6 and 11 is

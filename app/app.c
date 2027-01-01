@@ -256,10 +256,23 @@ static const struct { uint16_t id; uint8_t tag; const char *name; } KIND[] = {
     {0xFE2C, SERVICE, "Fast Pair device"}, {0x181A, SERVICE, "climate sensor"}, {0xFCD2, SERVICE, "home sensor"}, {0xFEAA, SERVICE, "beacon"},
     {0x02, APPLE, "beacon"}, {0x07, APPLE, "AirPods"}, {0x10, APPLE, "iPhone, iPad or Mac"}, {0x0F, APPLE, "iPhone, iPad or Mac"},
     {0x09, APPLE, "AirPlay device"}, {0x0C, APPLE, "iPhone, iPad or Mac"},
-    {0x12, TAG, "Find My tracker"}, {0xFEED, TAG, "Tile tracker"}, {0xFEEC, TAG, "Tile tracker"}, {0xFD5A, TAG, "Samsung tracker"},
+    {0x100, APPLE, "Apple device, offline"}, {0x103, APPLE, "AirPods"}, {0x112, APPLE, "Find My, owner near"}, {0xFCB2, SERVICE, "tracker, owner near"},
+    {0x101, TAG, "AirTag"}, {0x102, TAG, "Find My tracker"}, {0xFEED, TAG, "Tile tracker"}, {0xFEEC, TAG, "Tile tracker"}, {0xFD5A, TAG, "Samsung tracker"},
     {0xFE33, TAG, "Chipolo tracker"}, {0xFCB2, TAG, "tracker, no owner near"}, {0x0040, TAG, "Google tracker"},
 };
-#define TAG_APPLE 0x12u
+#define APPLE_FIND 0x12u                 /* Apple's "Find My": not only tags say it, iPhones, Macs and AirPods do too */
+/* which of them (the status byte's bits 4 and 5, as AirGuard of TU Darmstadt reads them), and whether its owner is near: the long
+ * form, 25 bytes with a key to be found by, is sent only away from the owner */
+static uint32_t kind_find(uint32_t id, uint32_t tag);
+static uint32_t kind_apple(const uint8_t *d, uint32_t n)   /* d: after the company, n bytes: type, length, status */
+{
+    uint32_t k = n >= 3u ? d[2] >> 4 & 3u : 0u;
+    if (d[0] != APPLE_FIND)
+        return kind_find(d[0], APPLE);
+    if (k == 0u || k == 3u)
+        return kind_find(0x100u + k, APPLE);
+    return d[1] >= 25u ? kind_find(0x100u + k, TAG) : kind_find(0x112u, APPLE);
+}
 #define TAG_GOOGLE 0x40u
 static uint32_t kind_find(uint32_t id, uint32_t tag)
 {
@@ -322,7 +335,7 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
         } else if (type == 0xFFu && len >= 2u) {
             maker = kind_find(le16(d), MAKER);
             if (le16(d) == 0x004Cu && len >= 4u)
-                f = kind_find(d[2], d[2] == TAG_APPLE ? TAG : APPLE);
+                f = kind_apple(d + 2, len - 2u);
             f = f ? f : a.ch ? 0 : maker;
         } else if (type == 0x02u || type == 0x03u || (type == 0x16u && len >= 2u)) {
             for (k = 0; k + 2u <= (type == 0x16u ? 2u : len); k += 2u) {
@@ -330,6 +343,8 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
                 g = g ? g : kind_find(le16(d + k), SERVICE);
                 f = g ? g : f;           /* (what it is says more than who made it) */
             }
+            if (type == 0x16u && len >= 4u && le16(d) == 0xFCB2u && (d[3] & 1u))
+                f = kind_find(0xFCB2u, SERVICE);   /* (it says that its owner is near) */
             if (type == 0x16u && len >= 3u && le16(d) == 0xFEAAu && (d[2] & 0xFEu) == TAG_GOOGLE)
                 f = kind_find(TAG_GOOGLE, TAG);
         }
@@ -843,7 +858,11 @@ static void bt_crowd(uint32_t wobble)    /* made-up devices, as the packets they
         {3, 2, 1, 6},
         {15, 3, 3, 0x0D, 0x18, 10, 8, 'C', 'h', 'e', 's', 't', 0xE2, 0x80, 0x99, 's'},
         {4, 200, 9, 'x', 'y'},           /* (a broken one: longer than its packet) */
-        {31, 30, 0xFF, 0x4C, 0, 0x12, 25, 1},   /* a tracker away from its owner */
+        {31, 30, 0xFF, 0x4C, 0, 0x12, 25, 0x10},   /* an AirTag away from its owner */
+        {31, 30, 0xFF, 0x4C, 0, 0x12, 25, 0x00},   /* an iPhone without a network, AirPods, a tag with its owner: no trackers */
+        {31, 30, 0xFF, 0x4C, 0, 0x12, 25, 0x30},
+        {8, 7, 0xFF, 0x4C, 0, 0x12, 2, 0x10, 0},
+        {8, 7, 0x16, 0xB2, 0xFC, 1, 1, 0, 0},
         {8, 7, 0xFF, 0x4C, 0, 0x10, 2, 1, 2},
     };
     uint8_t pdu[40];

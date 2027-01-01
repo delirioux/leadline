@@ -70,7 +70,7 @@ wait 5000
 expect page 2
 expect nets 1
 expect named 1
-expect bt_crowd 11
+expect bt_crowd 15
 expect named 4
 wait 1200
 turn K1 2
@@ -80,9 +80,9 @@ tap SEQ
 wait 300
 # a device's own page, and following it
 expect page 22
-expect bt_crowd 11
+expect bt_crowd 15
 wait 1000
-expect bt_crowd 11
+expect bt_crowd 15
 wait 1000
 shot screen-btdevice.png
 tap SEQ
@@ -98,19 +98,19 @@ expect page 2
 turn K2 1
 wait 100
 expect view 1
-expect bt_crowd 11
+expect bt_crowd 15
 wait 1500
 expect shown 2
 shot screen-trackers.png
 turn K2 1
 wait 100
-expect bt_crowd 11
+expect bt_crowd 15
 wait 1500
 expect shown 2
 shot screen-classic.png
 turn K2 1
 wait 100
-expect bt_crowd 15
+expect bt_crowd 19
 wait 1500
 expect shown 2
 shot screen-asks.png

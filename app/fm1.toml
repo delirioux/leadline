@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Leadline's build settings (base/tools/build.py)
-# version: 1.2
+# version: 1.2.1
 name = "LEADLINE"
 id_prefix = "FM-1_47532354"    # 47 + LEADLI on a phone keypad; the hub takes eight digits at most, so
 id_fixed = true                # the version is not added to it: one number for every release (patches/fm1-base.patch)
