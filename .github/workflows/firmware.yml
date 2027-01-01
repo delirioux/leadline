@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # A push to main or dev builds both with fm1-base's pinned toolchain, runs the simulator checks and puts both
 # installers on GitHub Pages: main's at the root, dev's under dev/.
+# GitHub Pages knows a site by its commit: moving main to a commit dev has already published changes nothing on the
+# site, though the run says success. So main moves with a commit of its own (an empty one will do), pushed to both.
 # Pages: source "GitHub Actions", main and dev allowed in the github-pages environment.
 name: Firmware
 
