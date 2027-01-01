@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Builds Leadline with fm1-base's pinned toolchain, runs the simulator checks and puts the installer on GitHub Pages.
-# Until there is a release, the site is dev's test build. Pages: source "GitHub Actions", dev allowed in github-pages.
+# A push to main or dev builds both with fm1-base's pinned toolchain, runs the simulator checks and puts both
+# installers on GitHub Pages: main's at the root, dev's under dev/.
+# Pages: source "GitHub Actions", main and dev allowed in the github-pages environment.
 name: Firmware
 
 on:
   push:
-    branches: [dev]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  VERSION: "0.1"
+concurrency:                              # both pushed at once: one after the other, the last has the newest of both
+  group: firmware
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -21,28 +23,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
+          path: main
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: dev
           submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - name: Python packages
         run: pip install Pillow fonttools
-      - name: Toolchain, SDK files and Zig (pinned by checksum)
-        run: base/tools/setup_toolchain.sh --only jieli,ac79-sdk,zig
-      - name: Simulator checks
+      - name: main, at the site's root
+        run: dev/tools/build_site.sh main main "$PWD/_site"
+      - name: dev, under dev/
         run: |
-          python3 base/tools/build.py app --host
-          app/build/host/leadline_host tests/scan.txt app/build/host
-      - name: Firmware and browser version
-        run: |
-          python3 base/tools/build.py app --release "$VERSION"
-          python3 base/tools/build.py app --web --release "$VERSION"
-      - name: Site
-        run: python3 base/tools/make_site.py app "app/build/leadline-$VERSION.fwsc" "$VERSION" _site
+          dev/tools/build_site.sh dev dev "$PWD/_dev"
+          mv _dev _site/dev
       - uses: actions/upload-artifact@v4
         with:
           name: leadline-firmware
-          path: app/build/leadline-*.fwsc
+          path: |
+            main/app/build/leadline-*.fwsc
+            dev/app/build/leadline-*.fwsc
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -50,9 +55,6 @@ jobs:
   pages:
     needs: build
     runs-on: ubuntu-24.04
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

@@ -19,13 +19,13 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 
 ## Install
 
-[delirioux.github.io/leadline](https://delirioux.github.io/leadline/) has the test build: install it from Chrome or Edge with the
+[delirioux.github.io/leadline](https://delirioux.github.io/leadline/) has the main build, and [/dev/](https://delirioux.github.io/leadline/dev/) the newest one: install it from Chrome or Edge with the
 FM-1 on USB, or look at it in the browser with made-up networks. Back up first: installing replaces the firmware, and the
 radio's settings are kept at 0xDE000, where Felucca-based firmwares keep user presets.
 
 ## Build
 
-    git clone --recurse-submodules -b dev https://github.com/delirioux/leadline
+    git clone --recurse-submodules https://github.com/delirioux/leadline
     cd leadline/base
     tools/setup_toolchain.sh --only jieli,ac79-sdk,zig
     python3 tools/build.py ../app
