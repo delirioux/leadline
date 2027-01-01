@@ -55,3 +55,4 @@ if n != 1:
 open(p, "w", encoding="utf-8").write(s)
 P
 rm -f "$OUT"/firmware/m-bootloader-*
+python3 "$(dirname "$0")/dark_site.py" "$OUT"
