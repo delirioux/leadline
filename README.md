@@ -48,8 +48,10 @@ address now and then, so it can show up twice, and mostly without a name.
 ## Install
 
 [delirioux.github.io/leadline](https://delirioux.github.io/leadline/) has the main build, and [/dev/](https://delirioux.github.io/leadline/dev/) the newest one: install it from Chrome or Edge with the
-FM-1 on USB, or look at it in the browser with made-up networks. Back up first: installing replaces the firmware, and the
-radio's settings are kept at 0xDE000, where Felucca-based firmwares keep user presets.
+FM-1 on USB, or look at it in the browser with made-up networks.
+
+**Back up first: everything on the FM-1 will be gone.** Presets, patterns, songs, samples and settings, of whatever firmware is
+on it now. Save what you want to keep with that firmware's own backup before you install.
 
 ## Build
 

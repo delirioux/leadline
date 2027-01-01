@@ -3,8 +3,10 @@
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
 **Pre-alpha test build {{VERSION}}.** It has not been proven on an FM-1 yet. You install it at your own risk, and the
-installer can put M-VAVE's own firmware back. Back up first: the radio's settings are kept where Felucca-based firmwares
-keep user presets.
+installer can put M-VAVE's own firmware back.
+
+**Back up first: everything on the FM-1 will be gone.** Presets, patterns, songs, samples and settings, of whatever firmware is
+on it now. Save what you want to keep with that firmware's own backup before you install.
 
 - [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.
 - [Look at it in the browser](emu/), with made-up networks: a browser has no radio to scan with.

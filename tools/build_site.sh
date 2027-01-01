@@ -22,13 +22,19 @@ else
 fi
 python3 "$D/base/tools/make_site.py" "$D/app" "$D/app/build/leadline-$V.fwsc" "$V" "$OUT"
 mv "$L.keep" "$L"
-# no m-bootloader offer (the installer changes the firmware only) and no crash report section
+# no m-bootloader offer (the installer changes the firmware only) no crash report section, and a plain backup warning
 python3 - "$OUT/install/index.html" <<'P'
 import re, sys
 p = sys.argv[1]
 s, n = re.subn(r'"boot": \{[^{}]*\}', '"boot": null', open(p, encoding="utf-8").read())
 if n != 1:
     sys.exit(f"{p}: the m-bootloader entry not found ({n})")
+for a, b in (('confirmbak: "Installing can lose what {N} has saved."', 'confirmbak: "Everything on the FM-1 will be gone: presets, patterns, songs, samples and settings, of any firmware. Save what you want to keep with that firmware\'s own backup, before you install."'),
+             ('confirmbak: "書き込みで {N} に保存したものが消えることがあります。"', 'confirmbak: "FM-1 に保存したもの（プリセット、パターン、曲、サンプル、設定）は、どのファームウェアのものもすべて消えます。残したいものは、書き込む前にそのファームウェアでバックアップしてください。"')):
+    a = a.replace("{N}", "LEADLINE")
+    if s.count(a) != 1:
+        sys.exit(f"{p}: the backup warning not found ({a})")
+    s = s.replace(a, b)
 for a, b in (('  <h2 data-t="reporth">', '  <p><a href="../" data-t="manual">'), ("/* the crash report:", "</script>\n</body>")):
     i = s.find(a)
     j = s.find(b, i)
