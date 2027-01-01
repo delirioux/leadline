@@ -7,6 +7,9 @@ tap SEQ
 wait 4000
 expect nets 1
 tap SEQ
+wait 200
+expect page 18
+tap SEQ
 wait 100
 expect page 3
 turn K1 4
@@ -221,6 +224,36 @@ wifi_net HARBOUR Secret_123 6
 wait 30000
 expect wifi_state 5
 shot screen-long.png
+tap HOME
+wait 200
+# the network check: nothing odd, then all three at once; the radio with and without noise
+turn K1 1
+wait 100
+tap SEQ
+wait 7000
+expect page 21
+expect servers 1
+expect portal 1
+expect nat 1
+shot screen-check.png
+tap HOME
+wait 200
+expect trouble7 1
+tap SEQ
+wait 7000
+expect servers 2
+expect portal 2
+expect nat 2
+shot screen-check-bad.png
+tap HOME
+wait 200
+turn K1 1
+wait 100
+tap SEQ
+wait 1000
+expect page 20
+shot screen-radio.png
+expect trouble0 1
 tap HOME
 wait 200
 turn K1 1

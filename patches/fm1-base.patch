@@ -1,8 +1,98 @@
+diff --git a/bt/ble/ble_hw_wl82_central.c b/bt/ble/ble_hw_wl82_central.c
+index d3d23f0..ac1b20e 100644
+--- a/bt/ble/ble_hw_wl82_central.c
++++ b/bt/ble/ble_hw_wl82_central.c
+@@ -149,12 +149,15 @@ static void hw_scan_take(uint32_t b)
+         BLE_DG(ble_dgs.rx_bad_len++);
+         return;
+     }
++#ifndef APP_BLE_ALL
+     if (type == 0x3u || type == 0x5u)
+-        return;                                            /* SCAN_REQ / CONNECT_IND: dropped in state 1 */
++        return;
++#endif                                                     /* SCAN_REQ / CONNECT_IND: dropped in state 1 */
+     pdu = &bb.rx[b].buf[HW_SWHDR - 2u];
+     pdu[0] = (uint8_t)ah;                                  /* Core layout: type, ChSel, TxAdd, RxAdd */
+     pdu[1] = n;
+-    hw_scan_backoff(type);
++    if (type != 0x3u && type != 0x5u)
++        hw_scan_backoff(type);
+     ble_ll_hw_adv_report(pdu, (uint8_t)(n + 2u), rssi, ch);
+ }
+ 
+diff --git a/bt/ble/ble_ll_central.c b/bt/ble/ble_ll_central.c
+index 9bcba94..a19ebc7 100644
+--- a/bt/ble/ble_ll_central.c
++++ b/bt/ble/ble_ll_central.c
+@@ -49,7 +49,11 @@ BLE_API void ble_ll_hw_adv_report(const uint8_t *pdu, uint8_t len, uint16_t rssi
+     (void)ch;
+     if (bll.state != LL_SCAN || len < 8u || len > LL_REP_MAX)
+         return;
++#ifdef APP_BLE_ALL                                 /* Leadline: beacons, and who asks or connects, for the app's list too */
++    if (t > 0x6u) {
++#else
+     if (t != 0x0u && t != 0x4u) {
++#endif
+         BLE_DG(ble_dgs.rep_other++);
+         return;
+     }
+diff --git a/bt/br/bt_audio.c b/bt/br/bt_audio.c
+index 7dc8fc7..e371532 100644
+--- a/bt/br/bt_audio.c
++++ b/bt/br/bt_audio.c
+@@ -27,6 +27,9 @@ static int bta_find(const uint8_t a[6])                 /* its index in the list
+ static void bta_saw(const uint8_t a[6], uint32_t cod)   /* an FHS heard (bt_inq_con.c): a device answered the scan */
+ {
+     struct bta_dev *d;
++#ifdef APP_BT_CLASSIC
++    app_bt_classic(a, cod, 0);                          /* (Leadline: every kind) */
++#endif
+     if (bta.mode == BTA_OFF || bta_find(a) >= 0 || bta.n >= BTA_DEVS)
+         return;
+     if (((cod >> 8) & 0x1Fu) != 0x04u)
+@@ -41,6 +44,9 @@ static void bta_saw(const uint8_t a[6], uint32_t cod)   /* an FHS heard (bt_inq_
+ static void bta_named(const uint8_t a[6], const char *nm)   /* its EIR's name (bt_inq_con.c) */
+ {
+     int i = bta_find(a);
++#ifdef APP_BT_CLASSIC
++    app_bt_classic(a, 0, nm);
++#endif
+     if (i >= 0)
+         str_cpy(bta.d[i].name, nm, sizeof bta.d[i].name);
+ }
+diff --git a/device/bt_own_central.c b/device/bt_own_central.c
+index ba6ad4e..75a2ebd 100644
+--- a/device/bt_own_central.c
++++ b/device/bt_own_central.c
+@@ -32,7 +32,8 @@ static void own_central_poll(void)                /* ble_poll: the scan's report
+     uint16_t rssi;
+     uint8_t n;
+     while ((n = ble_ll_scan_take(pdu, &rssi)) != 0) {
+-        ble_scan_add(&own_scan, pdu, n, rssi, shim_ms());
++        if ((pdu[0] & 15u) == 0u || (pdu[0] & 15u) == 4u)
++            ble_scan_add(&own_scan, pdu, n, rssi, shim_ms());
+ #ifdef APP_BLE_PEERS
+         app_ble_scan_report(pdu, n, rssi);        /* (the app's own list of the devices: plat.h) */
+ #endif
 diff --git a/device/wifi_own.c b/device/wifi_own.c
-index 02c4912..5b6471e 100644
+index 02c4912..ec9d4d0 100644
 --- a/device/wifi_own.c
 +++ b/device/wifi_own.c
-@@ -1224,10 +1224,21 @@ static int wc_auto_pick(int *slot)                /* AUTO: the strongest AP of t
+@@ -1069,6 +1069,13 @@ static void wc_on_scan(const uint8_t *f, uint32_t len, int8_t rssi, int64_t now)
+     (void)now;
+     if (wn_parse_beacon(f, len, wc.ch, rssi, &ap))
+         wn_scan_add(&wc_tab, &ap);
++#ifdef APP_WIFI_BEACON                            /* Leadline: the whole beacon too, a hidden network's as well (no name) */
++    if (len >= 38u && (f[0] == 0x80u || f[0] == 0x50u)) {
++        struct plat_wifi_ap a;
++        memcpy(&a, &ap, sizeof a);
++        app_wifi_beacon(f, len, &a);
++    }
++#endif
+ }
+ static void wc_on_join(const uint8_t *f, uint32_t len, int8_t rssi, int64_t now)
+ {
+@@ -1224,10 +1231,21 @@ static int wc_auto_pick(int *slot)                /* AUTO: the strongest AP of t
      }
      return -1;
  }
@@ -25,10 +115,10 @@ index 02c4912..5b6471e 100644
          if (now - wc.t0 >= (wc.quick || wc.scan_once || wc_req.on || !wc.sweeps ? WC_HOME_MS : WC_HOME_BG_MS)) {
              wc.t0 = now;
 diff --git a/include/plat.h b/include/plat.h
-index 4108af6..18b9b4c 100644
+index 4108af6..26d6443 100644
 --- a/include/plat.h
 +++ b/include/plat.h
-@@ -466,9 +466,11 @@ struct plat_wifi_ap {                  /* an access point heard (wifi_nets.h str
+@@ -466,9 +466,14 @@ struct plat_wifi_ap {                  /* an access point heard (wifi_nets.h str
      uint8_t ch, ssid_len, sec;         /* sec: PLAT_WIFI_SEC_* */
      int8_t rssi;
      uint8_t ssid[32];
@@ -36,6 +126,9 @@ index 4108af6..18b9b4c 100644
  };
  enum { PLAT_WIFI_SEC_OTHER, PLAT_WIFI_SEC_PSK, PLAT_WIFI_SEC_OPEN };   /* PSK: WPA2-PSK with CCMP (the one joined) */
  int plat_wifi_found_ap(int i, struct plat_wifi_ap *a);   /* the scan's table, strongest first; 0 = none */
++void app_wifi_beacon(const uint8_t *f, uint32_t len, const struct plat_wifi_ap *a);   /* Leadline (APP_WIFI_BEACON): each beacon heard */
++void app_bt_classic(const uint8_t addr[6], uint32_t cod, const char *name);   /* Leadline (APP_BT_CLASSIC): a classic device answered
++                                        * the search (addr lowest byte first; cod its class, name 0), or said its name; any context */
 +void plat_wifi_scan_hold(int ch);       /* Leadline: while scanning, stay on channel ch (0: all in turn) */
  void plat_wifi_scanning(int on);       /* scan again and again while on (a list on screen), nothing joined */
  int plat_wifi_join_ssid(const uint8_t *ssid, uint32_t len, const char *pass);   /* by name (any bytes): its strongest AP;
@@ -67,7 +160,7 @@ index 0505ac5..e29dfa3 100755
      if b"FELUCCA-LOADER-1" not in raw:
          raise SystemExit(f"{pkg}: no update loader in it")
 diff --git a/wifi/wifi_ip.c b/wifi/wifi_ip.c
-index 4086459..5c4deb5 100644
+index 4086459..d35920f 100644
 --- a/wifi/wifi_ip.c
 +++ b/wifi/wifi_ip.c
 @@ -219,6 +219,9 @@ int wifi_ip_early_filter(const struct wifi_ip *wip, const uint8_t *frame, uint32
@@ -93,6 +186,16 @@ index 4086459..5c4deb5 100644
          /* UDP Dispatch */
          if (proto == 17u) {
              const uint8_t *udp = ip_hdr + ihl;
+@@ -624,6 +633,9 @@ int wifi_ip_rx_frame(struct wifi_ip *wip, const uint8_t *frame, uint32_t len, in
+                 return 0;
+             }
+ 
++            if (wip->raw_rx && dst_port == WIFI_IP_DHCP_PORT_CLIENT)   /* Leadline: every server's offer */
++                wip->raw_rx(wip->ctx, now_us, src_ip, 17, udp, udp_len);
++
+             /* DHCP Response (Port 68) */
+             if (dst_port == WIFI_IP_DHCP_PORT_CLIENT && payload_len >= 240u) {
+                 uint32_t xid = wip_read_u32_be(payload + 4);
 diff --git a/wifi/wifi_ip.h b/wifi/wifi_ip.h
 index 8f307a9..3f54ccd 100644
 --- a/wifi/wifi_ip.h

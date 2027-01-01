@@ -8,6 +8,7 @@
  *   system          theme, sound, brightness: kept in flash. The network and its password never are.
  * Part of fm1-base's unity build, after the platform (gfx.c is in scope). */
 #include "look.c"
+#include "beacon.c"
 #define NET_MAX 48u                      /* networks kept; the weakest makes room */
 #define OLD_MS 6000u                     /* not heard for this long: shown dim */
 #define GONE_MS 30000u                   /* and this long: dropped */
@@ -18,20 +19,31 @@
 
 static void wc_scan_clear(void);         /* device/wifi_own.c: its table holds 12, so it is emptied every frame here */
 
+struct info {                            /* what else is known of it */
+    uint8_t sec, gen, wps, load, util;   /* Wi-Fi: beacon.c */
+    uint16_t stations;
+    uint8_t view, rnd, fixed, company, conn, peer[6];   /* Bluetooth: V_*; a random address; takes no connection; its maker (KIND);
+                                          * a request's: to connect, and to whom */
+    uint32_t cod, first, said, gap, low, low_t;   /* the class of a classic one; first heard; the time between two packets */
+};
 struct net {
     struct plat_wifi_ap ap;
+    struct info x;
     int16_t dbm16;                       /* the signal, smoothed, in 1/16 dBm */
     uint32_t heard, pinged;              /* ms */
 };
 /* a Bluetooth device is kept as one too: ap.bssid its address, ssid its name, ch its maker or kind (KIND), sec how
  * well it is known (BT_*), rssi its signal on the same -95 .. -35 scale: relative, the radio gives no dBm for it */
 enum { BT_UNKNOWN, BT_KIND, BT_NAMED };
+enum { V_NEAR, V_TAGS, V_CLASSIC, V_ASK, VIEWS };   /* the Bluetooth page's lists, by KNOB 2 */
+#define TAG_LONG_MS 600000u              /* a tracker with us this long: said in orange */
 static struct net list[2][NET_MAX];      /* Wi-Fi, Bluetooth */
 static uint32_t count[2];
 #define nets list[ui.bt]
 #define n_nets count[ui.bt]
 enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS, P_ABOUT,
-       P_CHAN, P_DEV, P_TESTS, P_LONG, P_DNS, P_ROUTE, P_PORTS, P_REPORT };
+       P_CHAN, P_DEV, P_TESTS, P_LONG, P_DNS, P_ROUTE, P_PORTS, P_REPORT,
+       P_NETW, P_POINTS, P_RADIO, P_CHECK, P_BTD };
 static struct {
     uint8_t page, joined, relink;                /* joined: an address, the measuring runs; relink: the network went, joined again when it is back */
     uint32_t relink_t;
@@ -40,6 +52,7 @@ static struct {
     int32_t sel, top, hsel, htop, ssel, tsel, dsel;  /* the lists', the main, system, tests and device page's */
     uint32_t turn_t;                     /* the main page: since when the radio is on this one */
     uint8_t quiet;
+    uint8_t view, classic;               /* V_*; the classic search has the radio */
     uint8_t bt, bt_on, bt_asked;         /* the Bluetooth list; its scan runs; Bluetooth switched on for it */
     uint8_t track_ch;                    /* its channel: the scan stays there, so it pings at every beacon */
     uint8_t track, track_id[6];          /* REC held: the one that pings */
@@ -138,10 +151,20 @@ void app_say(const char *a, const char *b) { (void)a, (void)b; }
 
 static void tick_sound(uint32_t h, uint32_t ms);
 /* ---- the networks */
+static int front(const struct net *n);   /* in the list on screen: those come first */
+static uint32_t shown(void)
+{
+    uint32_t i;
+    for (i = 0; i < n_nets && front(&nets[i]); i++)
+        ;
+    return i;
+}
 static void net_ping(struct net *n, int fresh, uint32_t now)
 {
-    if (ui.page != P_WIFI && ui.page != P_BT)
+    if (ui.page != P_WIFI && ui.page != P_BT && !(ui.page == P_BTD && ui.track))
         return;                          /* (the main page counts in silence) */
+    if (ui.bt && ui.page == P_BT && !front(n))
+        return;
     if (ui.track && memcmp(n->ap.bssid, ui.track_id, 6))
         return;
     if (!fresh && now - n->pinged < (ui.track ? TRACK_MS : ui.bt ? BT_PING_MS : PING_MS))
@@ -149,7 +172,7 @@ static void net_ping(struct net *n, int fresh, uint32_t now)
     n->pinged = now;
     ping((n->dbm16 - 8) / 16);
 }
-static void net_hear(const struct plat_wifi_ap *a, uint32_t now)
+static struct net *net_hear(const struct plat_wifi_ap *a, uint32_t now)   /* 0: no room for it */
 {
     uint32_t i, at = NET_MAX;
     for (i = 0; i < n_nets; i++)
@@ -158,7 +181,7 @@ static void net_hear(const struct plat_wifi_ap *a, uint32_t now)
             nets[i].dbm16 = (int16_t)(nets[i].dbm16 + (a->rssi * 16 - nets[i].dbm16) / 2);
             nets[i].heard = now;
             net_ping(&nets[i], 0, now);
-            return;
+            return &nets[i];
         }
     if (n_nets < NET_MAX) {
         at = n_nets++;
@@ -170,12 +193,15 @@ static void net_hear(const struct plat_wifi_ap *a, uint32_t now)
                 at = i;
             }
         if (at == NET_MAX)
-            return;
+            return 0;
     }
+    memset(&nets[at].x, 0, sizeof nets[at].x);
+    nets[at].x.first = now;
     nets[at].ap = *a;
     nets[at].dbm16 = (int16_t)(a->rssi * 16);
     nets[at].heard = now;
     net_ping(&nets[at], 1, now);
+    return &nets[at];
 }
 static void nets_sort(uint32_t now)      /* once a second: drop the gone ones, strongest first, the cursor follows its network */
 {
@@ -194,7 +220,7 @@ static void nets_sort(uint32_t now)      /* once a second: drop the gone ones, s
             i++;
     for (i = 1; i < n_nets; i++) {
         struct net x = nets[i];
-        for (j = i; j > 0u && nets[j - 1u].dbm16 < x.dbm16; j--)
+        for (j = i; j > 0u && (front(&nets[j - 1u]) == front(&x) ? nets[j - 1u].dbm16 < x.dbm16 : front(&x)); j--)
             nets[j] = nets[j - 1u];
         nets[j] = x;
     }
@@ -202,37 +228,76 @@ static void nets_sort(uint32_t now)      /* once a second: drop the gone ones, s
         if (!memcmp(nets[i].ap.bssid, cur, 6))
             ui.sel = (int32_t)i;
 }
-static void harvest(uint32_t now)
+static uint8_t hearing;                  /* the scan runs for a list */
+void app_wifi_beacon(const uint8_t *f, uint32_t len, const struct plat_wifi_ap *a)   /* main loop: each beacon heard */
 {
-    struct plat_wifi_ap a;
-    int i;
-    for (i = 0; plat_wifi_found_ap(i, &a); i++)
-        net_hear(&a, now);
-    if (i)
-        wc_scan_clear();
+    struct beacon b;
+    struct net *n;
+    if (!hearing || ui.bt)
+        return;
+    beacon_read(f, len, &b);
+    if (!b.ok || (n = net_hear(a, plat_ms())) == 0)
+        return;
+    n->x.sec = b.sec;
+    n->x.gen = b.gen;
+    n->x.wps = b.wps;
+    n->x.load = b.load;
+    n->x.util = b.util;
+    n->x.stations = b.stations;
 }
 
 /* ---- Bluetooth: what a device says of itself (Core Specification Supplement, Part A) */
-static const struct { uint16_t id; uint8_t service; const char *name; } KIND[] = {
-    {0, 0, "unnamed"}, {0x004C, 0, "Apple device"}, {0x0006, 0, "Microsoft device"}, {0x0075, 0, "Samsung device"},
-    {0x00E0, 0, "Google device"}, {0x0087, 0, "Garmin device"}, {0x009E, 0, "Bose device"}, {0x012D, 0, "Sony device"},
-    {0x0057, 0, "Harman device"}, {0x00C4, 0, "LG device"}, {0x0059, 0, "Nordic device"}, {0x02E5, 0, "Espressif device"},
-    {0x1812, 1, "keyboard or mouse"}, {0x180D, 1, "heart rate sensor"}, {0xFEED, 1, "Tile tracker"},
-    {0xFD5A, 1, "Samsung tracker"}, {0xFE0F, 1, "Hue light"}, {0xFE2C, 1, "Fast Pair device"},
+enum { MAKER, SERVICE, APPLE, TAG };   /* by the company, by a service, by Apple's own type; a tag: a tracker, found by its service */
+static const struct { uint16_t id; uint8_t tag; const char *name; } KIND[] = {
+    {0, MAKER, "unnamed"}, {0x004C, MAKER, "Apple"}, {0x0006, MAKER, "Microsoft"}, {0x0075, MAKER, "Samsung"},
+    {0x00E0, MAKER, "Google"}, {0x0087, MAKER, "Garmin"}, {0x009E, MAKER, "Bose"}, {0x012D, MAKER, "Sony"},
+    {0x0057, MAKER, "Harman"}, {0x00C4, MAKER, "LG"}, {0x0059, MAKER, "Nordic"}, {0x02E5, MAKER, "Espressif"},
+    {0x1812, SERVICE, "keyboard or mouse"}, {0x180D, SERVICE, "heart rate sensor"}, {0xFE0F, SERVICE, "Hue light"},
+    {0xFE2C, SERVICE, "Fast Pair device"}, {0x181A, SERVICE, "climate sensor"}, {0xFCD2, SERVICE, "home sensor"}, {0xFEAA, SERVICE, "beacon"},
+    {0x02, APPLE, "beacon"}, {0x07, APPLE, "AirPods"}, {0x10, APPLE, "iPhone, iPad or Mac"}, {0x0F, APPLE, "iPhone, iPad or Mac"},
+    {0x09, APPLE, "AirPlay device"}, {0x0C, APPLE, "iPhone, iPad or Mac"},
+    {0x12, TAG, "Find My tracker"}, {0xFEED, TAG, "Tile tracker"}, {0xFEEC, TAG, "Tile tracker"}, {0xFD5A, TAG, "Samsung tracker"},
+    {0xFE33, TAG, "Chipolo tracker"}, {0xFCB2, TAG, "tracker, no owner near"}, {0x0040, TAG, "Google tracker"},
 };
-static uint32_t kind_find(uint32_t id, uint32_t service)
+#define TAG_APPLE 0x12u
+#define TAG_GOOGLE 0x40u
+static uint32_t kind_find(uint32_t id, uint32_t tag)
 {
     uint32_t i;
     for (i = 1; i < sizeof KIND / sizeof KIND[0]; i++)
-        if (KIND[i].id == id && KIND[i].service == service)
+        if (KIND[i].id == id && KIND[i].tag == tag)
             return i;
     return 0;
 }
+static int front(const struct net *n)
+{
+    return !ui.bt || (ui.view == V_TAGS ? n->x.view == V_NEAR && KIND[n->ap.ch].tag == TAG : n->x.view == ui.view);
+}
 void app_ble_device_keys(const struct plat_ble_keys *k) { (void)k; }   /* (nothing is ever paired) */
+static void bt_asks(const uint8_t *pdu, uint32_t n, int8_t rssi)   /* SCAN_REQ, CONNECT_IND: who wants something of whom */
+{
+    struct plat_wifi_ap a;
+    struct net *w;
+    uint32_t i;
+    if (ui.view != V_ASK || ui.page != P_BT || n < 14u || pdu[1] < 12u)
+        return;
+    memset(&a, 0, sizeof a);
+    for (i = 0; i < 6u; i++)
+        a.bssid[i] = pdu[7u - i];
+    a.bssid[0] ^= 0x20u;                 /* (kept apart from the same device in the other list) */
+    a.rssi = rssi;
+    if ((w = net_hear(&a, plat_ms())) == 0)
+        return;
+    w->x.view = V_ASK;
+    w->x.conn |= (pdu[0] & 15u) == 5u;
+    for (i = 0; i < 6u; i++)
+        w->x.peer[i] = pdu[13u - i];
+}
 void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* main loop */
 {
     struct plat_wifi_ap a;
-    uint32_t i, k, end, weak;
+    struct net *w;
+    uint32_t i, k, end, weak, maker = 0, t = pdu[0] & 15u, now = plat_ms();
     if (!ui.bt || n < 8u || pdu[1] < 6u || 2u + pdu[1] > n)
         return;
     memset(&a, 0, sizeof a);
@@ -240,8 +305,12 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
         a.bssid[i] = pdu[7u - i];
     weak = (rssi & 63u) + (rssi >> 8 & 63u);     /* (ble_scan.c ble_scan_strength: more is weaker) */
     a.rssi = (int8_t)(rssi ? -35 - (int)(weak * 60u / 126u) : -95);
-    for (i = 8, end = 2u + pdu[1]; i + 1u < end && pdu[i]; i += 1u + pdu[i]) {
-        uint32_t len = pdu[i], type = pdu[i + 1u];
+    if (t == 3u || t == 5u) {
+        bt_asks(pdu, n, a.rssi);
+        return;
+    }
+    for (i = 8, end = t == 1u ? 0u : 2u + pdu[1]; i + 1u < end && pdu[i]; i += 1u + pdu[i]) {
+        uint32_t len = pdu[i], type = pdu[i + 1u], f = 0;
         const uint8_t *d = pdu + i + 2u;
         if (i + 1u + len > end)
             break;
@@ -250,22 +319,29 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
             a.ssid_len = (uint8_t)(len > 32u ? 32u : len);
             memcpy(a.ssid, d, a.ssid_len);
             a.sec = BT_NAMED;
-        } else if (type == 0xFFu && len >= 2u && !a.ch) {
-            a.ch = (uint8_t)kind_find((uint32_t)d[0] | (uint32_t)d[1] << 8, 0);
+        } else if (type == 0xFFu && len >= 2u) {
+            maker = kind_find(le16(d), MAKER);
+            if (le16(d) == 0x004Cu && len >= 4u)
+                f = kind_find(d[2], d[2] == TAG_APPLE ? TAG : APPLE);
+            f = f ? f : a.ch ? 0 : maker;
         } else if (type == 0x02u || type == 0x03u || (type == 0x16u && len >= 2u)) {
             for (k = 0; k + 2u <= (type == 0x16u ? 2u : len); k += 2u) {
-                uint32_t f = kind_find((uint32_t)d[k] | (uint32_t)d[k + 1u] << 8, 1);
-                if (f)
-                    a.ch = (uint8_t)f;           /* (what it is says more than who made it) */
+                uint32_t g = kind_find(le16(d + k), TAG);
+                g = g ? g : kind_find(le16(d + k), SERVICE);
+                f = g ? g : f;           /* (what it is says more than who made it) */
             }
+            if (type == 0x16u && len >= 3u && le16(d) == 0xFEAAu && (d[2] & 0xFEu) == TAG_GOOGLE)
+                f = kind_find(TAG_GOOGLE, TAG);
         }
+        if (f && KIND[a.ch].tag != TAG)
+            a.ch = (uint8_t)f;
     }
     if (a.ch && a.sec < BT_KIND)
         a.sec = BT_KIND;
     for (i = 0; i < n_nets; i++)                 /* what it said before stays: the name is in one packet of several */
         if (!memcmp(nets[i].ap.bssid, a.bssid, 6)) {
             const struct plat_wifi_ap *o = &nets[i].ap;
-            if (!a.ch)
+            if (!a.ch || (KIND[a.ch].tag == MAKER && o->ch))
                 a.ch = o->ch;
             if (o->sec == BT_NAMED && a.sec != BT_NAMED) {
                 a.ssid_len = o->ssid_len;
@@ -275,12 +351,111 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
                 a.sec = o->sec;
             break;
         }
-    net_hear(&a, plat_ms());
+    if ((w = net_hear(&a, now)) == 0)
+        return;
+    w->x.rnd = pdu[0] >> 6 & 1u;
+    if (maker)
+        w->x.company = (uint8_t)maker;
+    if (t != 4u) {                       /* how often: the shortest time between two in five seconds (some are missed) */
+        uint32_t g = now - w->x.said;
+        w->x.fixed = t == 2u || t == 6u;
+        if (w->x.said && g >= 15u && (!w->x.low || g < w->x.low))
+            w->x.low = g;
+        if (g >= 15u)
+            w->x.said = now;
+        if (now - w->x.low_t >= 5000u) {
+            if (w->x.low)
+                w->x.gap = w->x.low;
+            w->x.low = 0;
+            w->x.low_t = now;
+        }
+    }
+}
+/* ---- classic Bluetooth: who answers the search (only what is ready to pair does) */
+#define CQ 8u                            /* a power of two */
+static struct { uint8_t a[6]; uint32_t cod; char name[17]; } cq[CQ];
+static volatile uint8_t cq_in, cq_out;
+void app_bt_classic(const uint8_t addr[6], uint32_t cod, const char *name)   /* any context: handed to the main loop */
+{
+    uint32_t i, k = cq_in;
+    if ((uint8_t)(k - cq_out) >= CQ)
+        return;
+    for (i = 0; i < 6u; i++)
+        cq[k % CQ].a[i] = addr[5u - i];
+    cq[k % CQ].cod = cod;
+    for (i = 0; name && name[i] && i < 16u; i++)
+        cq[k % CQ].name[i] = name[i];
+    cq[k % CQ].name[i] = 0;
+    __asm__ volatile("" ::: "memory");
+    cq_in = (uint8_t)(k + 1u);
+}
+static const char *cod_text(uint32_t cod)
+{
+    static const char *const MAJOR[] = {"device", "computer", "phone", "network device", "audio or video", "keyboard or mouse", "printer or camera",
+                                        "wearable", "toy", "health device"};
+    uint32_t m = cod >> 8 & 31u, k = cod >> 2 & 63u;
+    if (m == 4u)
+        return k == 1u || k == 2u ? "headset" : k == 5u ? "speaker" : k == 6u ? "headphones" : k == 8u ? "car" : MAJOR[4];
+    return m < 10u ? MAJOR[m] : MAJOR[0];
+}
+static void classic_poll(void)
+{
+    while (cq_out != cq_in) {
+        uint32_t k = cq_out % CQ, i;
+        struct plat_wifi_ap a;
+        struct net *w;
+        memset(&a, 0, sizeof a);
+        memcpy(a.bssid, cq[k].a, 6);
+        a.rssi = -60;
+        for (i = 0; i < n_nets; i++)
+            if (!memcmp(nets[i].ap.bssid, a.bssid, 6) && nets[i].x.view == V_CLASSIC)
+                a = nets[i].ap;
+        if (cq[k].name[0]) {
+            a.ssid_len = (uint8_t)text_len(cq[k].name);
+            memcpy(a.ssid, cq[k].name, a.ssid_len);
+            a.sec = BT_NAMED;
+        }
+        if (ui.bt && ui.view == V_CLASSIC && (w = net_hear(&a, plat_ms())) != 0) {
+            w->x.view = V_CLASSIC;
+            if (cq[k].cod)
+                w->x.cod = cq[k].cod;
+        }
+        cq_out++;
+    }
+}
+#if defined(PLAT_HOST) || !FM1B_BT_AUDIO
+static void classic_scan(int on) { (void)on; }
+#else
+static void classic_scan(int on)         /* again and again: each round takes ten seconds */
+{
+    if (!on) {
+        plat_bta_scan(0);
+        plat_bta_on(0);
+    } else {
+        if (plat_bta_state() == PLAT_BTA_OFF)
+            plat_bta_on(1);
+        if (plat_bta_state() != PLAT_BTA_OFF && plat_bta_state() != PLAT_BTA_SCANNING)
+            plat_bta_scan(1);
+    }
+}
+#endif
+static void bt_view(uint32_t v)          /* another list */
+{
+    ui.view = (uint8_t)v;
+    ui.sel = ui.top = 0;
+    ui.track = 0;
+    ui.sorted = 0;
+    if (ui.classic && v != V_CLASSIC) {
+        classic_scan(0);
+        ui.classic = 0;
+        ui.bt_on = 0;                    /* (bt_poll starts the other scan again) */
+    }
 }
 static void radio_bt(int bt)             /* the one radio: Bluetooth's scan, or Wi-Fi's */
 {
     if (bt == ui.bt)
         return;
+    bt_view(V_NEAR);
     ui.bt = (uint8_t)bt;
     if (bt) {
         plat_wifi_scanning(0);           /* (its round ends first: bt_poll) */
@@ -311,6 +486,14 @@ static void page_go(uint32_t page)
 }
 static void bt_poll(void)                /* one radio: the Bluetooth scan starts once the Wi-Fi round is over */
 {
+    classic_poll();
+    if (ui.view == V_CLASSIC && (ui.bt_on || ui.classic)) {
+        if (!ui.classic)
+            plat_ble_scan(0);
+        ui.classic = 1;
+        classic_scan(1);
+        return;
+    }
     if (ui.bt_on || plat_wifi_state() < WIFI_ON || plat_wifi_step() == WIFI_STEP_SCAN)
         return;
     if (!ui.bt_asked) {
@@ -323,7 +506,6 @@ static void bt_poll(void)                /* one radio: the Bluetooth scan starts
 
 /* ---- the lists */
 static int32_t dbm(const struct net *n) { return (n->dbm16 - 8) / 16; }
-static const char *sec_name(uint32_t s) { return s == PLAT_WIFI_SEC_OPEN ? "open" : s == PLAT_WIFI_SEC_PSK ? "WPA2" : "other security"; }
 static char *put_mac(char *d, const uint8_t *m)
 {
     static const char HEX[] = "0123456789ABCDEF";
@@ -346,16 +528,22 @@ static void net_leave(void);
 #include "longtest.c"
 #include "devices.c"
 #include "tools.c"
+#include "check.c"
+#include "channels.c"
+#include "report.c"
+#include "radio.c"
+#include "btdev.c"
 static void tl_page(uint32_t page)       /* another page: its test ends, the new one's begins */
 {
     tl_stop();
+    ck_stop();
+    if (page == P_CHECK)
+        ck_start();
     if (page == P_DEV || page == P_PORTS)
         tl_start(page == P_DEV ? T_PING : T_PORTS, dev[dv.sel].ip, dev[dv.sel].has_mac ? dev[dv.sel].mac : 0);
     else if (page == P_ROUTE || page == P_DNS)
         tl_start(page == P_DNS ? T_DNS : T_ROUTE, 0x01010101u, 0);
 }
-#include "channels.c"
-#include "report.c"
 
 static const char *radio_says(void)      /* something to know before the count, 0: nothing */
 {
@@ -367,41 +555,66 @@ static const char *radio_says(void)      /* something to know before the count, 
 static void page_list(void)
 {
     char t[40], a[40], b[40], c[24];
-    int32_t i, y = TOP_H, n = (int32_t)n_nets;
+    static const char *const VIEW[] = {"Bluetooth", "Trackers", "Ready to pair", "Who asks"};
+    int32_t i, y = TOP_H, n = (int32_t)shown();
     uint32_t now = plat_ms();
     ui.sel = clamp(ui.sel, 0, n ? n - 1 : 0);
     ui.top = window_top(ui.top, ui.sel, n, ROWS);
     put(put(put_int(t, n), ui.bt ? " device" : " network"), n == 1 ? "" : "s");
-    head(ui.bt ? "Bluetooth" : "Wi-Fi", radio_says() ? radio_says() : ui.track ? "following one" : mute ? "sound off" : t, ui.bt ? T_BT : T_GOOD);
+    head(ui.bt ? VIEW[ui.view] : "Wi-Fi", radio_says() ? radio_says() : ui.track ? "following one" : mute ? "sound off" : t, ui.bt ? T_BT : T_GOOD);
     for (i = ui.top; i < n && i < ui.top + ROWS; i++) {
         const struct net *w = &nets[i];
         int old = now - w->heard > OLD_MS, known = !ui.bt || w->ap.sec == BT_NAMED;
         struct row r = {t, c, a, b, 0, 0, 0};
         int32_t v = dbm(w) + 95;         /* -95 .. -30 dBm */
-        if (known)
+        if (known && w->ap.ssid_len)
             ssid_text(t, w->ap.ssid, w->ap.ssid_len);
         else
-            put(t, KIND[w->ap.ch].name);
+            put(t, !ui.bt ? "(hidden)" : w->x.view == V_CLASSIC ? cod_text(w->x.cod) : KIND[w->ap.ch].name);
         put_int(c, ui.bt ? v * 100 / 60 : dbm(w));
         r.c = old ? T_DIM : known ? T_TEXT : T_LAB;
         r.rc = old ? T_DIM : ui.bt ? T_BT : dbm(w) >= -75 ? T_GOOD : T_WARN;
         r.bar = (v < 0 ? 0 : v > 65 ? 65 : v) * 228 / 65;
-        if (ui.bt) {
+        if (ui.view == V_ASK) {
+            uint8_t m[6];
+            uint32_t j;
+            memcpy(m, w->ap.bssid, 6);
+            m[0] ^= 0x20u;
+            put_mac(t, m);
+            put_mac(put(a, w->x.conn ? "connects to " : "asks "), w->x.peer);
+            for (j = 0; j < count[1]; j++)   /* by name, when it is known */
+                if (list[1][j].ap.sec == BT_NAMED && !memcmp(list[1][j].ap.bssid, w->x.peer, 6))
+                    ssid_text(put(a, w->x.conn ? "connects to " : "asks "), list[1][j].ap.ssid, list[1][j].ap.ssid_len > 20u ? 20u : list[1][j].ap.ssid_len);
+            b[0] = 0;
+            r.c = old ? T_DIM : T_TEXT;
+        } else if (w->x.view == V_CLASSIC && ui.bt) {
+            put(a, known ? cod_text(w->x.cod) : "no name");
+            b[0] = c[0] = 0;
+            r.bar = -1;
+        } else if (ui.view == V_TAGS) {
+            put_mac(a, w->ap.bssid);
+            put_time(b, (w->heard - w->x.first) / 1000u);
+            r.c = old ? T_DIM : w->heard - w->x.first > TAG_LONG_MS ? T_WARN : T_TEXT;
+        } else if (ui.bt) {
             b[0] = 0;
             if (known && w->ap.ch)
                 put(a, KIND[w->ap.ch].name);
             else
                 put_mac(a, w->ap.bssid);
         } else {
-            put(put(a, w->ap.sec == PLAT_WIFI_SEC_OPEN ? "! " : ""), sec_name(w->ap.sec));
+            put(put(a, w->x.sec & (SC_WPA2 | SC_WPA3 | SC_ENT | SC_OWE) ? "" : "! "), sec_text(w->x.sec));
             put_int(put(b, "channel "), w->ap.ch);
         }
         y = row_draw(y, i == ui.sel, &r);
     }
     more(ui.top, n, ROWS, TOP_H);
-    if (!n)
-        cv_text(8, 100, &FONT_M, "Listening ...", T_LAB);
-    foot(!n ? 0 : ui.bt ? ui.track ? "stop" : "follow by ear" : "connect", ui.bt ? "HOME: back" : "REC: follow");
+    if (!n) {
+        static const char *const SAY[] = {"", "AirTags and the like, and for how long", "only what is in pairing mode answers", "phones that look for or connect to a device"};
+        cv_text(8, 90, &FONT_M, "Listening ...", T_LAB);
+        if (ui.bt)
+            cv_text(8, 120, &FONT_B, SAY[ui.view], T_LAB);
+    }
+    foot(!n || ui.view == V_ASK ? 0 : "open", ui.bt ? "KNOB 2: other lists" : "REC: follow");
 }
 
 /* ---- the main page */
@@ -409,7 +622,7 @@ enum { M_WIFI, M_BT, M_QUAL, M_LAN, M_NET, M_LEAVE, M_SYS, M_CHAN, M_TESTS, M_RE
 static const struct { const char *name, *what; } MENU[] = {
     {"Wi-Fi", "networks around you"}, {"Bluetooth", "devices around you"}, {"Quality", "how good the connection is"},
     {"Devices", "what is on this network"}, {"Addresses", "yours, the router's, outside"}, {"Disconnect", "leave this network"},
-    {"System", "theme, sound, brightness"}, {"Channels", "where it is crowded"}, {"Tests", "long test, DNS, route"},
+    {"System", "theme, sound, brightness"}, {"Channels", "where it is crowded"}, {"Tests", "dropouts, radio, DNS, route"},
     {"Report", "a QR code for your phone"},
 };
 static const uint8_t M_OFF[] = {M_WIFI, M_BT, M_CHAN, M_SYS}, M_ON[] = {M_QUAL, M_LAN, M_TESTS, M_REPORT, M_NET, M_BT, M_LEAVE, M_SYS};
@@ -480,14 +693,15 @@ static void home_open(void)
 }
 /* ---- the tests page, and a device's */
 static const struct { const char *name, *what; } TEST[] = {
-    {"Long test", "runs by itself, every dropout kept"}, {"DNS", "is the name server good?"}, {"Route", "the way out, hop by hop"},
+    {"Long test", "runs by itself, every dropout kept"}, {"Network check", "DHCP, login page, second router"},
+    {"Radio", "is it the signal or the noise?"}, {"DNS", "is the name server good?"}, {"Route", "the way out, hop by hop"},
 };
 static void page_tests(void)
 {
     char c[16];
     int32_t i, y = TOP_H;
     head("Tests", "", T_GOOD);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 5; i++) {
         struct row r = {TEST[i].name, c, TEST[i].what, 0, T_TEXT, lt.n ? T_WARN : T_GOOD, -1};
         c[0] = 0;
         if (!i)
@@ -601,7 +815,18 @@ static void crowd(uint32_t count, uint32_t wobble)
         a.rssi = (int8_t)(-41 - (int)i * 9 / 10 - (int)(i % 10u) * 3 + (wobble ? (int)((wobble * 7u + i * 5u) % 9u) - 4 : 0));
         a.ssid_len = (uint8_t)strlen(NAME[i % 10u]);
         memcpy(a.ssid, NAME[i % 10u], a.ssid_len);
-        net_hear(&a, plat_ms());
+        {
+            static const uint8_t SEC[] = {SC_WPA2 | SC_WPA3, 0, SC_WPA2, SC_ENT, SC_WEP, SC_WPA2, SC_WPA3, SC_WPA2, SC_WPA2, SC_WPA | SC_WPA2};
+            struct net *n = net_hear(&a, plat_ms());
+            if (!n)
+                continue;
+            n->x.sec = SEC[i % 10u];
+            n->x.gen = (uint8_t)(i % 3u ? 4 : 6);
+            n->x.load = i % 2u == 0u;
+            n->x.stations = (uint16_t)(3u + i % 17u);
+            n->x.util = (uint8_t)(40u + i * 31u % 160u);
+            n->x.wps = i % 10u == 2u;
+        }
     }
 }
 #endif
@@ -609,7 +834,7 @@ static void crowd(uint32_t count, uint32_t wobble)
 #ifdef PLAT_HOST
 static void bt_crowd(uint32_t wobble)    /* made-up devices, as the packets they would send */
 {
-    static const uint8_t AD[][24] = {    /* the length, then the AD structures */
+    static const uint8_t AD[][34] = {    /* the length, then the AD structures */
         {17, 2, 1, 6, 13, 9, 'D', 'e', 's', 'k', ' ', 's', 'p', 'e', 'a', 'k', 'e', 'r'},
         {7, 2, 1, 6, 3, 0xFF, 0x4C, 0},
         {19, 3, 3, 0x12, 0x18, 14, 9, 'P', 'o', 'c', 'k', 'e', 't', ' ', 'k', 'e', 'y', 'b', '.', '.'},
@@ -618,16 +843,35 @@ static void bt_crowd(uint32_t wobble)    /* made-up devices, as the packets they
         {3, 2, 1, 6},
         {15, 3, 3, 0x0D, 0x18, 10, 8, 'C', 'h', 'e', 's', 't', 0xE2, 0x80, 0x99, 's'},
         {4, 200, 9, 'x', 'y'},           /* (a broken one: longer than its packet) */
+        {31, 30, 0xFF, 0x4C, 0, 0x12, 25, 1},   /* a tracker away from its owner */
+        {8, 7, 0xFF, 0x4C, 0, 0x10, 2, 1, 2},
     };
     uint8_t pdu[40];
     uint32_t i;
     for (i = 0; i < sizeof AD / sizeof AD[0]; i++) {
         memset(pdu, 0, sizeof pdu);
+        pdu[0] = i == 6u ? 0x42 : 0x40;
         pdu[1] = (uint8_t)(6u + AD[i][0]);
         pdu[2] = (uint8_t)i;
         pdu[7] = 0xC0;
         memcpy(pdu + 8, AD[i] + 1, AD[i][0]);
         app_ble_scan_report(pdu, 8u + AD[i][0], 1u + 5u * i + (wobble * 7u + i * 5u) % 9u);
+    }
+    for (i = 3; i < 6u; i += 2u) {       /* who asks, who connects */
+        memset(pdu, 0, sizeof pdu);
+        pdu[0] = (uint8_t)i;
+        pdu[1] = i == 3u ? 12 : 34;
+        pdu[2] = (uint8_t)(0x30u + i);
+        pdu[7] = 0x5A;
+        pdu[8] = i == 3u ? 0 : 2;
+        pdu[13] = 0xC0;
+        app_ble_scan_report(pdu, 2u + pdu[1], 30);
+    }
+    {
+        static const uint8_t A1[6] = {1, 2, 3, 4, 5, 6}, A2[6] = {9, 2, 3, 4, 5, 6};
+        app_bt_classic(A1, 0x240414u, 0);
+        app_bt_classic(A1, 0, "Kitchen speaker");
+        app_bt_classic(A2, 0x5A020Cu, 0);
     }
 }
 #endif
@@ -655,6 +899,7 @@ static void net_leave(void)
     lan_stop();
     dev_stop();
     tl_stop();
+    ck_stop();
     ui.relink = 0;
     ui.joined = 0;
     wc_scan_clear();
@@ -701,6 +946,7 @@ static void net_poll(void)
         raw_hook();
         lan_poll();
         tl_poll();
+        ck_poll();
         if (ui.page == P_LAN) {
             if (!dv.round && !dv.running)    /* the first time here */
                 dev_scan();
@@ -712,22 +958,33 @@ static void net_poll(void)
 /* ---- input and the main loop */
 static void back(void)                   /* HOME: one step */
 {
-    page_go(ui.page == P_ENTRY ? P_WIFI : (ui.page == P_QUAL && lan.from_list) || ui.page == P_PORTS ? P_DEV : ui.page == P_DEV ? P_LAN :
-            ui.page == P_ABOUT ? P_SYS : ui.page == P_LONG || ui.page == P_DNS || ui.page == P_ROUTE ? P_TESTS : P_HOME);
+    page_go(ui.page == P_ENTRY || ui.page == P_POINTS ? P_NETW : ui.page == P_NETW ? P_WIFI : ui.page == P_BTD ? P_BT : (ui.page == P_QUAL && lan.from_list) || ui.page == P_PORTS ? P_DEV : ui.page == P_DEV ? P_LAN :
+            ui.page == P_ABOUT ? P_SYS : ui.page == P_LONG || ui.page == P_CHECK || ui.page == P_RADIO || ui.page == P_DNS || ui.page == P_ROUTE ? P_TESTS : P_HOME);
 }
 static void list_input(uint32_t btn, uint32_t down, int32_t e)
 {
-    int some = ui.sel < (int32_t)n_nets;
-    if (some && ((down >> B_REC & 1u) || ((down >> B_SEQ & 1u) && ui.bt && !ui.track))) {   /* follow: REC held, or SEQ for a Bluetooth one */
+    int some = ui.sel < (int32_t)shown();
+    if (some && (down >> B_REC & 1u) && ui.view < V_CLASSIC) {   /* follow while REC is held */
         memcpy(ui.track_id, nets[ui.sel].ap.bssid, 6);
         ui.track_ch = nets[ui.sel].ap.ch;
-        ui.track = down >> B_REC & 1u ? 1 : 2;
-    } else if ((ui.track == 1 && !(btn >> B_REC & 1u)) || (ui.track == 2 && ((down >> B_SEQ & 1u) || e)))
+        ui.track = 1;
+    } else if (!(btn >> B_REC & 1u))
         ui.track = 0;
     if (!ui.track)
-        ui.sel = clamp(ui.sel + e, 0, n_nets ? (int32_t)n_nets - 1 : 0);
-    if ((down >> B_SEQ & 1u) && !ui.bt && some && plat_wifi_state() >= WIFI_ON) {
-        entry_open(&nets[ui.sel].ap);
+        ui.sel = clamp(ui.sel + e, 0, shown() ? (int32_t)shown() - 1 : 0);
+    if ((down >> B_SEQ & 1u) && some && ui.view != V_ASK) {
+        if (ui.bt)
+            bd_open(&nets[ui.sel]);
+        else
+            nw_open(&nets[ui.sel]);
+    }
+}
+static void netw_ok(void)
+{
+    if (nw.sel)
+        page_go(P_POINTS);
+    else if (nw.n.ap.ssid_len && plat_wifi_state() >= WIFI_ON) {
+        entry_open(&nw.n.ap);
         page_go(P_ENTRY);
     }
 }
@@ -761,12 +1018,25 @@ static void input(void)
         e[EN_K1] = turn;
         entry_input(down, e);
     } else if (ui.page == P_WIFI || ui.page == P_BT) {
+        if (ui.bt && e[EN_K2])
+            bt_view((uint32_t)clamp((int32_t)ui.view + (e[EN_K2] > 0 ? 1 : -1), 0, VIEWS - 1));
         list_input(btn, down, turn);
+    } else if (ui.page == P_NETW) {
+        nw.sel = clamp(nw.sel + turn, 0, 1);
+        if (ok)
+            netw_ok();
+    } else if (ui.page == P_POINTS) {
+        nw.asel += turn;
+    } else if (ui.page == P_BTD) {
+        if (ok && bd.n.x.view != V_CLASSIC) {
+            memcpy(ui.track_id, bd.n.ap.bssid, 6);
+            ui.track = ui.track ? 0 : 2;
+        }
     } else if (ui.page == P_LAN) {
         dev_input(down, turn);
     } else if (ui.page == P_TESTS) {
-        static const uint8_t TO[] = {P_LONG, P_DNS, P_ROUTE};
-        ui.tsel = clamp(ui.tsel + turn, 0, 2);
+        static const uint8_t TO[] = {P_LONG, P_CHECK, P_RADIO, P_DNS, P_ROUTE};
+        ui.tsel = clamp(ui.tsel + turn, 0, 4);
         if (ok)
             page_go(TO[ui.tsel]);
     } else if (ui.page == P_DEV) {
@@ -801,10 +1071,12 @@ static void input(void)
               (ent.joining ? 0u : 1u << B_SEQ) | (ent.n ? 1u << B_REC : 0u);
     else
         lit = (mute ? 0u : 1u << B_OCTDN) |
-              (ui.page == P_HOME || ((ui.page == P_WIFI || ui.page == P_BT) && n_nets) || (ui.page == P_LAN && dv.n) ||
+              (ui.page == P_HOME || ((ui.page == P_WIFI || ui.page == P_BT) && shown() && ui.view != V_ASK) || ui.page == P_NETW || (ui.page == P_BTD && bd.n.x.view != V_CLASSIC) || (ui.page == P_LAN && dv.n) ||
                ui.page == P_SYS || ui.page == P_TESTS || ui.page == P_DEV ? 1u << B_SEQ : 0u);
     if (ui.page != P_HOME)
         lit |= 1u << B_HOME;
+    if ((ui.page == P_WIFI || (ui.page == P_BT && ui.view < V_CLASSIC)) && shown())
+        lit |= 1u << B_REC;
     plat_leds(btn | lit, 0);
 }
 /* ---- the start: the logo, while the radio warms up behind it */
@@ -869,12 +1141,13 @@ void app_frame(void)
             ui.turn_t = now;
         }
     }
-    scan = !ui.joined && (ui.page == P_HOME || ui.page == P_WIFI || ui.page == P_CHAN) && !ui.bt;
+    scan = !ui.joined && (ui.page == P_HOME || ui.page == P_WIFI || ui.page == P_CHAN || ui.page == P_NETW || ui.page == P_POINTS) && !ui.bt;
+    hearing = (uint8_t)scan;
     plat_wifi_scan_hold(ui.page == P_WIFI && ui.track ? ui.track_ch : 0);
     plat_wifi_scanning(scan);
     if (scan || ui.bt) {
         if (scan)
-            harvest(now);
+            wc_scan_clear();             /* (app_wifi_beacon keeps the list; a join fills its own) */
         if (now - ui.sorted >= 1000u) {
             ui.sorted = now;
 #ifdef PLAT_WEB
@@ -886,13 +1159,15 @@ void app_frame(void)
             nets_sort(now);
         }
     }
+    bd_poll(now);
     if (set_t && now - set_t >= 1500u && ui.page != P_SYS)   /* (the system page saves as it is left, or after a while) */
         set_save();
     else if (set_t && now - set_t >= 3000u)
         set_save();
     if (now >= LOGO_MS && (!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
         static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system, page_about,
-                                              page_channels, page_dev, page_tests, page_long, page_dns, page_route, page_ports, page_report};
+                                              page_channels, page_dev, page_tests, page_long, page_dns, page_route, page_ports, page_report,
+                                              page_netw, page_points, page_radio, page_check, page_btdev};
         ui.drawn = now ? now : 1u;
         page_draw(PAGE[ui.page]);
     }
@@ -981,6 +1256,22 @@ int app_expect(const char *what, int *got)
         uint32_t i;
         for (i = 0, *got = 0; i < n_nets; i++)
             *got += nets[i].ap.sec == BT_NAMED;
+    } else if (!strcmp(what, "shown"))
+        *got = (int)shown();
+    else if (!strcmp(what, "view"))
+        *got = ui.view;
+    else if (!strcmp(what, "places"))
+        *got = (int)nw_points();
+    else if (!strcmp(what, "servers"))
+        *got = ck.n;
+    else if (!strcmp(what, "portal"))
+        *got = ck.portal;
+    else if (!strcmp(what, "nat"))
+        *got = ck.nat;
+    else if (!strncmp(what, "trouble", 7)) {   /* troubleN: check.c's host_ck; the radio's retries with it */
+        host_ck = (uint32_t)(what[7] - '0');
+        host_retry = host_ck ? 40 : 0;
+        *got = 1;
     } else if (!strcmp(what, "sounding")) {   /* any sound since the last time */
         *got = host_peak > 1000;
         host_peak = 0;

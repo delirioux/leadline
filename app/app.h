@@ -19,6 +19,9 @@ enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
 uint8_t *app_wifi_store(void);
 void app_wifi_store_dirty(void);
 
+#define APP_WIFI_BEACON                  /* every Wi-Fi beacon, whole, to app_wifi_beacon */
+#define APP_BT_CLASSIC                   /* every classic Bluetooth device that answers, to app_bt_classic */
+#define APP_BLE_ALL                      /* .. beacons, requests and connections too, not only what can be connected to */
 #define APP_BLE_PEERS                    /* every Bluetooth advertisement heard comes to app_ble_scan_report */
 
 void app_init(void);

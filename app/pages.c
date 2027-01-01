@@ -13,7 +13,7 @@ static struct {
     struct plat_wifi_ap ap;
     char text[64];
     int32_t n, cur, set, at, want;       /* the set, the character in it; the column K1 chose, kept past a short row */
-    uint32_t fails;
+    uint32_t fails, addr_t;              /* addr_t: since when it waits for an address */
     uint8_t hide, joining, kept;
     const char *msg;
 } ent;
@@ -51,8 +51,18 @@ static void entry_poll(void)
 {
     if (ent.joining && plat_wifi_fails() != ent.fails) {   /* what was typed stays, to put right */
         ent.joining = 0;
-        ent.msg = plat_wifi_fail() == WIFI_FAIL_HANDSHAKE ? "not let in: wrong password?" : plat_wifi_why();
+        switch (plat_wifi_fail()) {
+        case WIFI_FAIL_NOT_FOUND: ent.msg = "not heard: too far away now?"; break;
+        case WIFI_FAIL_AUTH: ent.msg = "it does not answer: too far away?"; break;
+        case WIFI_FAIL_ASSOC: ent.msg = "refused: full, or only known devices"; break;
+        case WIFI_FAIL_HANDSHAKE: ent.msg = "not let in: wrong password?"; break;
+        case WIFI_FAIL_KEY: ent.msg = "wrong password"; break;
+        case WIFI_FAIL_LOST: ent.msg = "let in, then sent away"; break;
+        default: ent.msg = plat_wifi_why();
+        }
     }
+    if (!ent.joining || plat_wifi_state() != WIFI_ADDRESS)
+        ent.addr_t = plat_ms();
 }
 static void entry_input(uint32_t down, const int32_t *e)
 {
@@ -139,7 +149,9 @@ static void page_entry(void)
             cv_text(x + 17 - text_w(&FONT_M, c) / 2, y + 3, &FONT_M, c, on ? TH.on : T_TEXT);
     }
     cv_rect(0, 218, 240, 1, T_LINE);
-    if (ent.joining)
+    if (ent.joining && plat_ms() - ent.addr_t > 8000u)
+        cv_text(6, 221, &FONT_B, "! password right, but no address (DHCP)", T_WARN);
+    else if (ent.joining)
         cv_text(6, 221, &FONT_B, plat_wifi_why()[0] ? plat_wifi_why() : STEP[plat_wifi_step() % 12], T_GOOD);
     else if (ent.msg && ent.msg[0])
         cv_text(6, 221, &FONT_B, ent.msg, T_WARN);

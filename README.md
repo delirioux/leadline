@@ -4,7 +4,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![One network](docs/screen-channel.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
+![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![One network](docs/screen-channel.png) ![A network](docs/screen-netw.png) ![Its access points](docs/screen-places.png) ![A Bluetooth device](docs/screen-btdevice.png) ![Trackers](docs/screen-trackers.png) ![Ready to pair](docs/screen-classic.png) ![Who asks](docs/screen-asks.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
 (All screens here have made-up networks and devices.)
 
@@ -26,11 +26,16 @@ Only the buttons that do something are lit. OCT- turns the sound off and on, MAS
 
 The main page counts the **Wi-Fi** networks and **Bluetooth** devices around, in turn: there is one radio.
 
-- **Wi-Fi**: strongest first, in dBm, with security and channel. SEQ connects. 2.4 GHz only, hidden networks are not shown
-- **Bluetooth**: the Low Energy devices that announce themselves and can be connected to, by name where they give one, else by maker or
-  kind. SEQ follows one by ear. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs. A phone changes its address
-  now and then, so it can show up twice, and mostly without a name
-
+- **Wi-Fi**: strongest first, in dBm, with security and channel. 2.4 GHz only. SEQ opens one: its security (WPA3, WEP and company logins too),
+  Wi-Fi generation, channel and width, maker, and how many devices it has and how busy the air is, if it says so. From there **Connect**,
+  or **Access points**: every place the same network is sent from, the strongest on top, to walk a building with
+- **Bluetooth**, with KNOB 2 for the other lists. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs
+  - **Bluetooth**: every Low Energy device that says something, by name where it gives one, else by kind or maker. SEQ opens one: how often
+    it speaks, since when, and its signal over the last minute; SEQ again follows it by ear. A phone changes its address now and then
+  - **Trackers**: AirTags and other Find My, Google, Samsung, Tile and Chipolo tags, and for how long each has been near; orange after ten
+    minutes. Earbuds and phones can show up here too, and a tag changes its address now and then, which starts its time again
+  - **Ready to pair**: classic Bluetooth, such as speakers, headphones and cars. Only what is in pairing mode answers
+  - **Who asks**: phones and computers that look for a device or connect to one
 - **Channels**: an arc for each network, as high as it is strong and as wide as the band it takes (20 or 40 MHz), and which of 1, 6 and 11 is
   the quietest. KNOB 1 picks one: its name, channel and width
 
@@ -49,7 +54,7 @@ may use: a sweep or a look at ports can show up in a network's monitoring.
 
 ## Connected
 
-![Devices](docs/screen-devices.png) ![A device](docs/screen-dev.png) ![Its ports](docs/screen-ports.png) ![The long test](docs/screen-long.png) ![DNS](docs/screen-dns.png) ![Route](docs/screen-route.png) ![Report](docs/screen-report.png) ![Addresses](docs/screen-network.png) ![One host](docs/screen-quality.png)
+![Devices](docs/screen-devices.png) ![A device](docs/screen-dev.png) ![Its ports](docs/screen-ports.png) ![The long test](docs/screen-long.png) ![Network check](docs/screen-check.png) ![Radio](docs/screen-radio.png) ![DNS](docs/screen-dns.png) ![Route](docs/screen-route.png) ![Report](docs/screen-report.png) ![Addresses](docs/screen-network.png) ![One host](docs/screen-quality.png)
 
 The main page now begins with the verdict, such as "All good", or what is wrong and where to look.
 
@@ -59,7 +64,9 @@ The main page now begins with the verdict, such as "All good", or what is wrong 
 - **Devices**: what is on the network, by address. The name comes from the router, mDNS, NetBIOS or SSDP, else it is the maker of the MAC
   address. SEQ opens one: whether it answers a ping, its quality over time, and which of 28 common ports are open
 - **Tests**: the **long test** runs by itself from the moment you connect and keeps every interruption: when, how long, and whether the Wi-Fi, the
-  router or the line was gone; a lost network is joined again by itself. **DNS** asks this network's server, 1.1.1.1 and 8.8.8.8 five new
+  router or the line was gone; a lost network is joined again by itself. The **network check** looks for a second DHCP server (it asks for an address
+  and takes none), a login page (it fetches connectivitycheck.gstatic.com/generate_204, as Android does) and a second router. **Radio** is
+  the link itself: how many packets had to be sent again or never arrived, so whether it is the signal or the noise. **DNS** asks this network's server, 1.1.1.1 and 8.8.8.8 five new
   names each. **Route** is the way to 1.1.1.1, hop by hop
 - **Report**: all of it as text in a QR code, for a phone to read. It has the network's name and addresses in it, so mind who you show it to
 - **Addresses**: yours, the router's, the DNS server's and the one outside
@@ -92,8 +99,8 @@ on it now. Save what you want to keep with that firmware's own backup before you
     python3 tools/build.py ../app
     python3 tools/fm1_install.py ../app/build/leadline.fwsc
 
-`patches/fm1-base.patch` is the few lines Leadline needs in fm1-base: ICMP and TCP answers handed to the app, and a scan that stays on one
-channel. They are MPL-2.0, as the files they change.
+`patches/fm1-base.patch` is the few lines Leadline needs in fm1-base: ICMP, TCP and DHCP answers, whole
+beacons and every Bluetooth packet handed to the app, and a scan that stays on one channel. They are MPL-2.0, as the files they change.
 
 The installer needs `mido` and `python-rtmidi`.
 

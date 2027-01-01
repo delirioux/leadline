@@ -28,11 +28,19 @@ static struct {
     int32_t top;
 } tl;
 static void raw_rx(void *ctx, int64_t now, uint32_t src, uint8_t proto, const uint8_t *p, uint32_t n);
+static int ck_on(void);
+static void ck_raw(uint32_t src, uint32_t proto, const uint8_t *p, uint32_t n);
+static void ck_host(uint32_t to, uint32_t proto, const uint8_t *p, uint32_t n);
 
 #ifdef PLAT_HOST
 /* the simulator: a device with three open ports, a route of five hops (the third silent), servers that answer */
 static int raw_send(uint32_t to, uint32_t proto, uint32_t ttl, const uint8_t *p, uint32_t n)
 {
+    if (ck_on()) {
+        ck_host(to, proto, p, n);
+        return 1;
+    }
+    {
     static const uint32_t WAY[] = {0xC0A83201u, 0x0A140001u, 0, 0xC6336401u};
     uint8_t b[64];
     memset(b, 0, sizeof b);
@@ -52,6 +60,7 @@ static int raw_send(uint32_t to, uint32_t proto, uint32_t ttl, const uint8_t *p,
         b[17] = 1;
         memcpy(b + 28, p, 8);
         raw_rx(0, plat_wifi_us() + 1000 + 3000 * (int64_t)ttl, WAY[ttl - 1u], 1, b, 36);
+    }
     }
     return 1;
 }
@@ -87,6 +96,10 @@ static void raw_rx(void *ctx, int64_t now, uint32_t src, uint8_t proto, const ui
     struct raw r;
     uint32_t i;
     (void)ctx;
+    if (ck_on()) {
+        ck_raw(src, proto, p, n);
+        return;
+    }
     raw_read(proto, p, n, &r);
     if (tl.done)
         return;

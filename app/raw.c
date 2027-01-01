@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2027 delirioux */
 /* ICMP and TCP packets of our own: an echo, the first packet of a connection, and what comes back (the base's raw_rx,
- * patches/fm1-base.patch). No connection is ever made: an open port's answer is reset at once. (tests/raw_test.c) */
+ * patches/fm1-base.patch). An open port's answer is reset at once; the one connection
+ * made is the login page's check (check.c). (tests/raw_test.c) */
 static void be16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 8); p[1] = (uint8_t)v; }
 static void be32(uint8_t *p, uint32_t v) { be16(p, v >> 16); be16(p + 2, v & 0xFFFFu); }
 static uint32_t get16(const uint8_t *p) { return (uint32_t)p[0] << 8 | p[1]; }
@@ -33,10 +34,15 @@ static uint32_t icmp_echo(uint8_t *b, uint32_t id, uint32_t seq)   /* -> 32 byte
 #define TCP_RST 4u
 #define TCP_SYN 2u
 #define TCP_ACK 16u
-static uint32_t tcp_head(uint8_t *b, uint32_t me, uint32_t to, uint32_t sport, uint32_t dport, uint32_t seq, uint32_t flags)   /* -> 20 */
+#define TCP_PSH 8u
+static uint32_t tcp_seg(uint8_t *b, uint32_t me, uint32_t to, uint32_t sport, uint32_t dport, uint32_t seq, uint32_t ack, uint32_t flags,
+                        const uint8_t *d, uint32_t n)   /* -> 20 + n */
 {
     uint8_t ps[12];
     memset(b, 0, 20);
+    be32(b + 8, ack);
+    if (n)
+        memcpy(b + 20, d, n);
     be16(b, sport);
     be16(b + 2, dport);
     be32(b + 4, seq);
@@ -46,9 +52,13 @@ static uint32_t tcp_head(uint8_t *b, uint32_t me, uint32_t to, uint32_t sport, u
     be32(ps, me);
     be32(ps + 4, to);
     be16(ps + 8, 6);
-    be16(ps + 10, 20);
-    be16(b + 16, ck_end(ck_add(ck_add(0, ps, 12), b, 20)));
-    return 20;
+    be16(ps + 10, 20u + n);
+    be16(b + 16, ck_end(ck_add(ck_add(0, ps, 12), b, 20u + n)));
+    return 20u + n;
+}
+static uint32_t tcp_head(uint8_t *b, uint32_t me, uint32_t to, uint32_t sport, uint32_t dport, uint32_t seq, uint32_t flags)   /* -> 20 */
+{
+    return tcp_seg(b, me, to, sport, dport, seq, 0, flags, 0, 0);
 }
 /* what came back */
 enum { RAW_NONE, RAW_ECHO, RAW_HOP, RAW_STOP, RAW_OPEN, RAW_CLOSED };   /* HOP: a router let it die; STOP: unreachable */
@@ -92,7 +102,7 @@ static int raw_send(uint32_t to, uint32_t proto, uint32_t ttl, const uint8_t *p,
     be16(h + 4, wl.ip.tx_seq);
     h[8] = (uint8_t)ttl;
     h[9] = (uint8_t)proto;
-    be32(h + 12, wl.ip.ip);
+    be32(h + 12, proto == 17u ? 0u : wl.ip.ip);   /* (UDP: only the DHCP question, from no address yet) */
     be32(h + 16, to);
     be16(h + 10, ck_end(ck_add(0, h, 20)));
     memcpy(h + 20, p, n);

@@ -31,6 +31,25 @@ turn K1 1
 wait 300
 expect sel 1
 shot screen-scan.png
+tap SEQ
+wait 300
+expect page 18
+shot screen-netw.png
+turn K1 1
+wait 100
+tap SEQ
+wait 300
+expect page 19
+expect places 6
+shot screen-places.png
+tap HOME
+wait 200
+expect page 18
+tap HOME
+wait 200
+expect page 1
+expect crowd 48
+wait 1200
 # REC held: only the picked one pings (a crowd heard again: one of its 60)
 press REC
 wait 2000
@@ -51,7 +70,7 @@ wait 5000
 expect page 2
 expect nets 1
 expect named 1
-expect bt_crowd 9
+expect bt_crowd 11
 expect named 4
 wait 1200
 turn K1 2
@@ -59,10 +78,45 @@ wait 300
 shot screen-bluetooth.png
 tap SEQ
 wait 300
+# a device's own page, and following it
+expect page 22
+expect bt_crowd 11
+wait 1000
+expect bt_crowd 11
+wait 1000
+shot screen-btdevice.png
+tap SEQ
+wait 300
 expect following 1
 tap SEQ
 wait 300
 expect following 0
+tap HOME
+wait 300
+expect page 2
+# the other lists: trackers, ready to pair, who asks
+turn K2 1
+wait 100
+expect view 1
+expect bt_crowd 11
+wait 1500
+expect shown 2
+shot screen-trackers.png
+turn K2 1
+wait 100
+expect bt_crowd 11
+wait 1500
+expect shown 2
+shot screen-classic.png
+turn K2 1
+wait 100
+expect bt_crowd 15
+wait 1500
+expect shown 2
+shot screen-asks.png
+turn K2 9
+wait 100
+expect view 3
 tap HOME
 wait 300
 turn K1 1

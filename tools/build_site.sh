@@ -15,7 +15,7 @@ until "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig; do
 done
 python3 "$D/base/tools/build.py" "$D/app" --host
 for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
-for T in arp names raw qr width; do
+for T in arp names raw qr width beacon; do
     [ -f "$D/tests/${T}_test.c" ] || continue
     cc -w -g -fsanitize=address,undefined -fno-sanitize-recover -I"$D/base/wifi" -I"$D/app" "$D/tests/${T}_test.c" -o "$D/app/build/${T}_test"
     "$D/app/build/${T}_test"
