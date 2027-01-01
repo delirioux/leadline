@@ -30,7 +30,7 @@ static struct net list[2][NET_MAX];      /* Wi-Fi, Bluetooth */
 static uint32_t count[2];
 #define nets list[ui.bt]
 #define n_nets count[ui.bt]
-enum { P_WIFI, P_BT, P_ENTRY, P_NET, P_QUAL, P_COMP };
+enum { P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP };
 static struct {
     uint8_t page, joined;                /* joined: an address, the measuring runs */
     uint32_t lost_t;                     /* the network went: said for a moment */
@@ -350,7 +350,9 @@ static void big_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text
 
 static uint32_t my_addr(void);
 #include "lan.c"
+static void page_go(uint32_t page);
 #include "pages.c"
+#include "devices.c"
 
 static void draw_row(int32_t r, uint32_t now)
 {
@@ -496,6 +498,7 @@ static void net_leave(void)
 #endif
     plat_wifi_leave();
     lan_stop();
+    dev_stop();
     ui.joined = 0;
     wc_scan_clear();
     page_go(P_WIFI);
@@ -508,6 +511,7 @@ static void net_poll(void)
         ent.joining = 0;
         entry_wipe();
         lan_start();
+        dev_start();
         if (ui.page == P_ENTRY)
             page_go(P_NET);
     } else if (ui.joined && !net_up()) {
@@ -517,13 +521,18 @@ static void net_poll(void)
     }
     if (ui.joined && !ui.bt)             /* (the Bluetooth page has the radio to itself: the measuring waits) */
         lan_poll();
+    if (ui.joined && ui.page == P_LAN) {
+        if (!dv.round && !dv.running)    /* the first time here */
+            dev_scan();
+        dev_poll();
+    }
 }
 
 /* ---- input and the main loop */
-static void home_next(void)              /* HOME: Wi-Fi, Bluetooth; joined: and the network, its quality, the three compared */
+static void home_next(void)              /* HOME: Wi-Fi, Bluetooth; joined: and the network, its devices, the quality, the three compared */
 {
     page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_WIFI ? P_BT : ui.page == P_BT && ui.joined ? P_NET :
-            ui.page == P_NET ? P_QUAL : ui.page == P_QUAL ? P_COMP : P_WIFI);
+            ui.page == P_NET ? P_LAN : ui.page == P_LAN ? P_QUAL : ui.page == P_QUAL ? P_COMP : P_WIFI);
 }
 static void list_input(uint32_t btn, uint32_t down, int32_t e)
 {
@@ -572,7 +581,9 @@ static void input(void)
     } else if (ui.page == P_NET && (down >> B_SEQ & 1u)) {
         net_leave();
     } else if (ui.page == P_QUAL && e[EN_SELECT]) {
-        lan.sel = (uint8_t)clamp((int32_t)lan.sel + e[EN_SELECT], 0, HOSTS - 1);
+        lan.sel = (uint8_t)clamp((int32_t)lan.sel + e[EN_SELECT], 0, host[H_DEV].ip ? H_DEV : H_GG);
+    } else if (ui.page == P_LAN) {
+        dev_input(down, e[EN_SELECT]);
     }
     if (down || any)
         ui.drawn = 0;
@@ -582,7 +593,9 @@ static void input(void)
         lit = mute ? 0u : 1u << B_OCTDN;
     if (ui.page == P_ENTRY ? entry_ready() : ui.page <= P_BT && !HOLD)
         lit |= 1u << B_PLAY;
-    if (ui.page == P_ENTRY || ui.page == P_NET || ui.page == P_WIFI)
+    if (ui.page == P_LAN)
+        lit |= 1u << B_PLAY;
+    if (ui.page == P_ENTRY || ui.page == P_NET || ui.page == P_WIFI || ui.page == P_LAN)
         lit |= 1u << B_SEQ;
     plat_leds(btn | lit, 0);
 }
@@ -627,7 +640,7 @@ void app_frame(void)
         if (ui.page <= P_BT)
             draw(now);
         else
-            page_draw(ui.page == P_ENTRY ? page_entry : ui.page == P_NET ? page_net : ui.page == P_QUAL ? page_quality : page_compare);
+            page_draw(ui.page == P_ENTRY ? page_entry : ui.page == P_NET ? page_net : ui.page == P_LAN ? page_devices : ui.page == P_QUAL ? page_quality : page_compare);
     }
 }
 
@@ -638,7 +651,13 @@ int app_expect(const char *what, int *got)
         *got = (int)n_nets;
     else if (!strcmp(what, "page"))
         *got = ui.page;
-    else if (!strcmp(what, "picked"))    /* the character picked */
+    else if (!strcmp(what, "devices"))
+        *got = (int)dv.n;
+    else if (!strcmp(what, "device_names")) {
+        uint32_t i;
+        for (i = 0, *got = 0; i < dv.n; i++)
+            *got += dev[i].know > N_MAKER;
+    } else if (!strcmp(what, "picked"))    /* the character picked */
         *got = CHARS[ent.set][ent.at];
     else if (!strcmp(what, "muted"))
         *got = mute;

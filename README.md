@@ -4,7 +4,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network and the quality pages have only run in the simulator.
+**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network works there too. The devices page has only run in the simulator.
 
 ![The Wi-Fi list, with made-up networks](docs/screen-scan.png) ![The Bluetooth list, with made-up devices](docs/screen-bluetooth.png)
 
@@ -23,21 +23,24 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 
 ## Joining a network
 
-![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
+![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The devices](docs/screen-devices.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
 
 The password: OCT- is small letters, OCT+ capitals, and K4 goes on to digits and signs; K1 goes along them and K2 up and down. SEQ adds the
 character, REC wipes one, K3 moves the cursor, FX hides the text, PLAY joins, HOME gives up.
 
-Joined, HOME goes round Wi-Fi, Bluetooth and three more pages:
+Joined, HOME goes round Wi-Fi, Bluetooth and four more pages:
 
 - **network**: the address, gateway and DNS server, and the address outside; SEQ leaves the network
-- **quality**: one host's last 60 seconds, its time, jitter and loss; SELECT changes between the gateway, 1.1.1.1 and 8.8.8.8
+- **devices**: what is on the network, by address. Each one is asked by ARP, three rounds, while the page is open; the name comes from
+  the router, mDNS, NetBIOS or SSDP, else it is the maker of the MAC address. SEQ measures the picked device, PLAY looks again
+- **quality**: one host's last 60 seconds, its time, jitter and loss; SELECT changes between the gateway, 1.1.1.1, 8.8.8.8 and the device picked
 - **compare**: the three together, and what they say about where a problem is
 
 Each is asked once a second: the gateway with ARP, the other two with a DNS question, so a network that blocks DNS to the outside
 shows them as not answering. The times have the FM-1's own few milliseconds in them. On the Bluetooth page the measuring waits.
 
-The password and the network are kept in memory only: switched off, the FM-1 has forgotten them. Only join networks you may use.
+The password and the network are kept in memory only: switched off, the FM-1 has forgotten them. Only join and scan networks you may use: a sweep
+can show up in a network's monitoring.
 
 ## About the Bluetooth page
 
@@ -63,6 +66,8 @@ on it now. Save what you want to keep with that firmware's own backup before you
 
 The installer needs `mido` and `python-rtmidi`.
 
+Leadline is for looking at networks and stays that: no synth, no radio player.
+
 ## The plan
 
 - A channel view that shows where it is crowded
@@ -73,7 +78,7 @@ Until you join a network it only listens.
 ## Credits
 
 Built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0), with Henri David's open Wi-Fi stack from
-[Optimist](https://github.com/w0ts/optimist).
+[Optimist](https://github.com/w0ts/optimist). The makers of MAC addresses are from the IEEE's public registry.
 
 ## Licence
 

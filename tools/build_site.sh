@@ -9,9 +9,11 @@ V="$(sed -n 's/^# version: *//p' "$D/app/fm1.toml")"
 "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig
 python3 "$D/base/tools/build.py" "$D/app" --host
 for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
-if [ -f "$D/tests/arp_test.c" ]; then
-    cc -w -I"$D/base/wifi" -I"$D/app" "$D/tests/arp_test.c" -o "$D/app/build/arp_test" && "$D/app/build/arp_test"
-fi
+for T in arp names; do
+    [ -f "$D/tests/${T}_test.c" ] || continue
+    cc -w -g -fsanitize=address,undefined -fno-sanitize-recover -I"$D/base/wifi" -I"$D/app" "$D/tests/${T}_test.c" -o "$D/app/build/${T}_test"
+    "$D/app/build/${T}_test"
+done
 python3 "$D/base/tools/build.py" "$D/app" --release "$V"
 python3 "$D/base/tools/build.py" "$D/app" --web --release "$V"
 L="$D/app/site/landing.md"; cp "$L" "$L.keep"

@@ -200,7 +200,7 @@ static void page_net(void)
         big_right(234, y, t, A[i] ? i == 3u ? C_TEAL : C_WHITE : C_GRAY);
     }
     cv_rect(0, 216, 240, 1, C_LINE);
-    cv_text(6, 220, &FONT_B, "HOME quality", C_LAB);
+    cv_text(6, 220, &FONT_B, "HOME devices", C_LAB);
     text_right(234, 220, "SEQ leaves", C_LAB);
 }
 
@@ -246,12 +246,16 @@ static void page_quality(void)
     static const char *const L[] = {"best", "mean", "worst", "lost"};
     const int32_t y = 80, hh = 64;
     struct qs s;
-    uint32_t i, top, h = lan.sel, v[4];
+    uint32_t i, top, tabs, h = lan.sel, v[4];
     char t[24], *p;
     int32_t x;
     q_stats(h, &s);
     top = q_scale(s.worst);
-    head("quality", "last 60 s", C_TEAL);
+    if (h == H_DEV) {                    /* the device's address: its tab has the end of it */
+        put_ip(t, host[h].ip);
+        head("quality", t, C_TEAL);
+    } else
+        head("quality", "last 60 s", C_TEAL);
     if (s.last < Q_LOST)
         put_int(t, (int32_t)s.last);
     else
@@ -289,35 +293,45 @@ static void page_quality(void)
         cv_text(6 + (int32_t)i * 60, 168, &FONT_M, t, C_WHITE);
     }
     cv_rect(0, 203, 240, 1, C_LINE);
-    for (i = 0; i < HOSTS; i++) {
+    tabs = host[H_DEV].ip ? HOSTS : H_CMP;
+    for (i = 0; i < tabs; i++) {
+        int32_t w = 240 / (int32_t)tabs;
+        const char *n = HOST_NAME[i];
+        if (i == H_DEV) {
+            t[0] = '.';
+            put_int(t + 1, (int32_t)(host[i].ip & 255u));
+            n = t;
+        } else if (i == H_GW && tabs == HOSTS)
+            n = "gw";
+        x = (int32_t)i * w;
         if (i == h)
-            cv_rect((int32_t)i * 80, 204, 80, 36, C_LINE);
-        cv_rect((int32_t)i * 80 + 5, 218, 8, 8, grade_c(q_grade(i)));
-        cv_text((int32_t)i * 80 + 18, 214, &FONT_B, HOST_NAME[i], i == h ? C_WHITE : C_LAB);
+            cv_rect(x, 204, w, 36, C_LINE);
+        cv_rect(x + 4, 218, 7, 8, grade_c(q_grade(i)));
+        cv_text(x + 14, 214, &FONT_B, n, i == h ? C_WHITE : C_LAB);
     }
 }
 static void page_compare(void)
 {
-    const uint16_t C[HOSTS] = {C_TEAL, C_YEL, C_VIO};
+    const uint16_t C[H_CMP] = {C_TEAL, C_YEL, C_VIO};
     const int32_t y = 27, hh = 60;
-    struct qs s[HOSTS];
+    struct qs s[H_CMP];
     uint32_t h, worst = 0;
     const char *a, *b;
     char t[16];
     int warn;
-    for (h = 0; h < HOSTS; h++) {
+    for (h = 0; h < H_CMP; h++) {
         q_stats(h, &s[h]);
         worst = s[h].worst > worst ? s[h].worst : worst;
     }
     head("compare", "last 60 s", C_TEAL);
     worst = q_scale(worst);
     q_grid(y, hh, worst);
-    for (h = HOSTS; h-- > 0u;)
+    for (h = H_CMP; h-- > 0u;)
         q_line(h, y, hh, worst, C[h]);
     text_right(136, 90, "ms", C_LAB);
     text_right(190, 90, "jitter", C_LAB);
     text_right(234, 90, "loss", C_LAB);
-    for (h = 0; h < HOSTS; h++) {
+    for (h = 0; h < H_CMP; h++) {
         int32_t yy = 106 + (int32_t)h * 26;
         cv_rect(4, yy + 8, 9, 9, C[h]);
         cv_text(18, yy, &FONT_M, HOST_NAME[h], C_WHITE);

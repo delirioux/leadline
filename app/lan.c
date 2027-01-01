@@ -1,15 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2027 delirioux */
-/* Once joined: the gateway (ARP), 1.1.1.1 and 8.8.8.8 (a DNS question) asked once a second each, a third of a second
+/* Once joined: the gateway (ARP), 1.1.1.1 and 8.8.8.8 (a DNS question) asked once a second each, a quarter of a second
  * apart, and the last 60 answers kept. The question to 1.1.1.1 is "whoami", whose answer is our address outside. */
 #define Q_N 60u
 #define Q_NONE 0xFFFFu                   /* no measurement yet */
 #define Q_LOST 0xFFFEu
 #define Q_PORT 53535u
-#define Q_ARP_MS 300u                    /* the gateway is near: longer is lost */
+#define Q_ARP_MS 240u                    /* the gateway is near: longer is lost */
 #define Q_BUSY_MS 80u                    /* this long after a question nothing is drawn: drawing would add to the time */
-enum { H_GW, H_CF, H_GG, HOSTS };
-static const char *const HOST_NAME[HOSTS] = {"gateway", "1.1.1.1", "8.8.8.8"};
+enum { H_GW, H_CF, H_GG, H_DEV, HOSTS };   /* DEV: the device picked on the devices page, if one is */
+#define H_CMP 3u                         /* the compare page has the first three */
+static const char *const HOST_NAME[HOSTS] = {"gateway", "1.1.1.1", "8.8.8.8", ""};
 static struct {
     uint32_t ip;
     uint16_t ms10[Q_N], id;              /* tenths of a millisecond; the question waiting for its answer */
@@ -27,12 +28,12 @@ static void tick_sound(uint32_t h, uint32_t ms);
 
 #ifdef PLAT_HOST
 /* the simulator: answers after host_ms (0: none) */
-static uint32_t host_ms[HOSTS] = {4, 14, 18}, host_t[HOSTS];
+static uint32_t host_ms[HOSTS] = {4, 14, 18, 7}, host_t[HOSTS];
 static uint8_t host_q[HOSTS][64], host_qn[HOSTS];
 static void lan_facts(void) { host[H_GW].ip = 0xC0A83201u; lan.mask = 0xFFFFFF00u; lan.dns = 0xC0A83201u; }
-static int arp_ask(uint32_t ip) { (void)ip; host_t[H_GW] = plat_ms(); return 1; }
-static int arp_answered(uint32_t ip) { (void)ip; return host_ms[H_GW] && plat_ms() - host_t[H_GW] >= host_ms[H_GW]; }
-static void arp_give_up(uint32_t ip) { (void)ip; }
+static int arp_ask(uint32_t k, uint32_t ip) { (void)ip; host_t[k ? H_DEV : H_GW] = plat_ms(); return 1; }
+static int arp_answered(uint32_t k, uint32_t ip) { uint32_t h = k ? H_DEV : H_GW; (void)ip; return host_ms[h] && plat_ms() - host_t[h] >= host_ms[h]; }
+static void arp_give_up(uint32_t k, uint32_t ip) { (void)k, (void)ip; }
 static int dns_send(uint32_t h, const uint8_t *p, uint32_t n)
 {
     memcpy(host_q[h], p, n);
@@ -102,7 +103,7 @@ static void dns_rx(void *ctx, uint32_t ip, uint16_t port, const uint8_t *p, uint
 {
     uint32_t h;
     (void)ctx;
-    for (h = H_CF; h < HOSTS; h++)
+    for (h = H_CF; h <= H_GG; h++)
         if (host[h].wait && ip == host[h].ip && port == 53u && n >= 12u && (p[2] & 0x80u) &&
             ((uint32_t)p[0] << 8 | p[1]) == host[h].id) {
             uint32_t a = h == H_CF ? dns_whoami(p, n) : 0u;
@@ -131,7 +132,7 @@ static int dns_ask(uint32_t h)
 static void host_answers(void)
 {
     uint32_t h;
-    for (h = H_CF; h < HOSTS; h++)
+    for (h = H_CF; h <= H_GG; h++)
         if (host[h].wait && host_ms[h] && plat_ms() - host_t[h] >= host_ms[h]) {
             static const uint8_t TXT[] = "\300\014\000\020\000\003\000\000\000\000\000\014\013203.0.113.7";
             uint8_t a[96];
@@ -148,13 +149,19 @@ static void host_answers(void)
 }
 #endif
 /* ---- the round */
+static void q_clear(uint32_t h)
+{
+    uint32_t i;
+    memset(&host[h], 0, sizeof host[h]);
+    for (i = 0; i < Q_N; i++)
+        host[h].ms10[i] = Q_NONE;
+}
 static void lan_start(void)
 {
-    uint32_t h, i;
-    memset(host, 0, sizeof host);
+    uint32_t h;
     for (h = 0; h < HOSTS; h++)
-        for (i = 0; i < Q_N; i++)
-            host[h].ms10[i] = Q_NONE;
+        q_clear(h);
+    lan.sel = 0;
     host[H_CF].ip = 0x01010101u;
     host[H_GG].ip = 0x08080808u;
     lan.ext = 0;
@@ -163,7 +170,7 @@ static void lan_start(void)
     lan.id = (uint16_t)(plat_wifi_us() >> 3);
     lan_facts();
 #ifndef PLAT_HOST
-    memset(&arpq, 0, sizeof arpq);
+    memset(arpq, 0, sizeof arpq);
 #endif
     (void)plat_net_udp_open(Q_PORT, dns_rx, 0);
     lan.on = 1;
@@ -182,15 +189,16 @@ static void lan_poll(void)
 #ifdef PLAT_HOST
     host_answers();
 #endif
-    if (host[H_GW].wait) {
-        if (arp_answered(host[H_GW].ip))
-            q_done(H_GW, plat_wifi_us());
-        else if (now - lan.t >= Q_ARP_MS) {   /* (the gateway's turn is the latest one until then) */
-            arp_give_up(host[H_GW].ip);
-            q_put(H_GW, Q_LOST);
+    for (h = H_GW; h < HOSTS; h += H_DEV)
+        if (host[h].wait) {
+            if (arp_answered(h / H_DEV, host[h].ip))
+                q_done(h, plat_wifi_us());
+            else if (now - lan.t >= Q_ARP_MS) {   /* (its turn is the latest one until then) */
+                arp_give_up(h / H_DEV, host[h].ip);
+                q_put(h, Q_LOST);
+            }
         }
-    }
-    if (now - lan.t < 333u)
+    if (now - lan.t < 250u)
         return;
     lan.t = now;
     h = lan.turn = (uint8_t)((lan.turn + 1u) % HOSTS);
@@ -202,7 +210,7 @@ static void lan_poll(void)
     host[h].id = ++lan.id;
     host[h].sent = plat_wifi_us();
     host[h].wait = 1;
-    if (!(h == H_GW ? arp_ask(host[h].ip) : dns_ask(h)))
+    if (!(h == H_GW || h == H_DEV ? arp_ask(h / H_DEV, host[h].ip) : dns_ask(h)))
         q_put(h, Q_LOST);
 }
 static int lan_busy(void) { return lan.on && host[lan.turn].wait && plat_ms() - lan.t < Q_BUSY_MS; }
@@ -249,7 +257,7 @@ static int q_grade(uint32_t h)
         return Q_WAIT;
     if (!s.n)
         return Q_DEAD;
-    return s.lost >= 2u || s.jitter > 20u || s.mean > (h == H_GW ? 30u : 100u) ? Q_POOR : Q_OK;
+    return s.lost >= 2u || s.jitter > 20u || s.mean > (h == H_GW || h == H_DEV ? 30u : 100u) ? Q_POOR : Q_OK;
 }
 /* what the three say together */
 static int q_verdict(const char **a, const char **b)   /* 1: a warning */
