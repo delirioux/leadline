@@ -4,6 +4,9 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
+> **2.4 GHz only.** That is the radio the FM-1 has. Networks on 5 and 6 GHz are not seen, so a network or channel that looks quiet here says
+> nothing about those bands.
+
 ![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![One network](docs/screen-channel.png) ![A network](docs/screen-netw.png) ![Its access points](docs/screen-places.png) ![A Bluetooth device](docs/screen-btdevice.png) ![Trackers](docs/screen-trackers.png) ![Ready to pair](docs/screen-classic.png) ![Who asks](docs/screen-asks.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
 (All screens here have made-up networks and devices.)
