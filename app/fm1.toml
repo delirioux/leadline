@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Leadline's build settings (base/tools/build.py)
 name = "LEADLINE"
-id_prefix = "FM-1_4769"        # provisional: confirm with The Firmware Hub before a release
+id_prefix = "FM-1_47532354"    # 47 + LEADLI on a phone keypad; fm1-base adds the version (XXYYZZ)
 usb_manufacturer = "delirioux"
 usb_product = "LEADLINE FM-1"
 ble = true                     # the radio is started by the open Bluetooth stack; Leadline then turns Bluetooth off
