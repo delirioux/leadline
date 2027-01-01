@@ -2,7 +2,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Pre-alpha test build {{VERSION}}.** It has not been proven on an FM-1 yet. You install it at your own risk, and the
+**Pre-alpha test build {{VERSION}}.** The Wi-Fi list works on an FM-1; joining a network is not proven there yet. You install it at your own risk, and the
 installer can put M-VAVE's own firmware back.
 
 **Back up first: everything on the FM-1 will be gone.** Presets, patterns, songs, samples and settings, of whatever firmware is

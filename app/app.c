@@ -12,8 +12,9 @@
 #define PING_MS 1000u                    /* a network pings once in this time at most (a round of the channels: 2 s) */
 #define BT_PING_MS 3000u                 /* a Bluetooth device says itself many times a second */
 #define TRACK_MS 90u                     /* the tracked one at nearly every beacon heard (they come each 100 ms) */
-#define ROWS 7
-#define ROW_H 25
+#define ROWS 5
+#define ROW_H 36
+#define TOP_H 24
 
 static void wc_scan_clear(void);         /* device/wifi_own.c: its table holds 12, so it is emptied every frame here */
 
@@ -309,7 +310,7 @@ static void bt_poll(void)                /* one radio: the Bluetooth scan starts
 #ifdef PLAT_WEB
 #define LOGO_TEXT (ui.bt ? "bluetooth demo" : "wi-fi demo")
 #else
-#define LOGO_TEXT (ui.bt ? "leadline bluetooth" : "leadline wi-fi")
+#define LOGO_TEXT (ui.bt ? "bluetooth" : "wi-fi")
 #endif
 static char *put(char *d, const char *s)
 {
@@ -342,7 +343,10 @@ static char *put_int(char *d, int32_t v)
 }
 static int32_t dbm(const struct net *n) { return (n->dbm16 - 8) / 16; }
 static const char *sec_name(uint32_t s) { return s == PLAT_WIFI_SEC_OPEN ? "open" : s == PLAT_WIFI_SEC_PSK ? "WPA2" : "other"; }
-static void text_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_XS, s), y, &FONT_XS, s, c); }
+/* two sizes, both to be read at arm's length: FONT_M (24) for what matters, FONT_B (16, bold) for the rest */
+#define C_LAB RGB(190, 190, 198)
+static void text_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_B, s), y, &FONT_B, s, c); }
+static void big_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_M, s), y, &FONT_M, s, c); }
 
 static uint32_t my_addr(void);
 #include "lan.c"
@@ -363,20 +367,16 @@ static void draw_row(int32_t r, uint32_t now)
         k = text_len(t);
         if (ui.bt && n->ap.sec != BT_NAMED)
             k = (int32_t)(put(t, KIND[n->ap.ch].name) - t);
-        while (k > 1 && text_w(&FONT_XS, t) > (ui.bt ? 180 : 138))   /* too long: cut, two dots */
+        while (k > 1 && text_w(&FONT_M, t) > 176)   /* too long: cut, two dots */
             put(t + --k - 1, "..");
-        cv_text(6, 3, &FONT_XS, t, old ? C_DIM : ui.bt && n->ap.sec != BT_NAMED ? C_GRAY : C_WHITE);
-        if (!ui.bt) {
-            put_int(t, n->ap.ch);
-            text_right(174, 3, t, old ? C_DIM : C_GRAY);
-        }
+        cv_text(6, 2, &FONT_M, t, old ? C_DIM : ui.bt && n->ap.sec != BT_NAMED ? C_LAB : C_WHITE);
         put_int(t, ui.bt ? (dbm(n) + 95) * 100 / 60 : dbm(n));
-        text_right(234, 3, t, c);
+        big_right(234, 2, t, c);
         v = dbm(n) + 95;                 /* the bar: -95 .. -30 dBm */
         w = (v < 0 ? 0 : v > 65 ? 65 : v) * 228 / 65;
-        cv_rect(6, ROW_H - 5, w, 2, c);
+        cv_rect(6, ROW_H - 7, w, 3, c);
     }
-    cv_blit(0, (uint32_t)(36 + r * ROW_H));
+    cv_blit(0, (uint32_t)(TOP_H + r * ROW_H));
 }
 static void draw(uint32_t now)
 {
@@ -392,42 +392,38 @@ static void draw(uint32_t now)
         ui.top = ui.sel - ROWS + 1;
     if (ui.top > 0 && ui.top + ROWS > (int32_t)n_nets)
         ui.top = (int32_t)n_nets > ROWS ? (int32_t)n_nets - ROWS : 0;
-    cv_begin(240, 36, C_BLACK);
-    cv_text(6, 2, &FONT_XS, LOGO_TEXT, ui.bt ? C_BLUE : C_TEAL);
+    cv_begin(240, TOP_H, C_BLACK);
+    cv_text(6, 3, &FONT_B, LOGO_TEXT, ui.bt ? C_BLUE : C_TEAL);
     p = put_int(t, (int32_t)n_nets);
     put(put(p, ui.bt ? " device" : " network"), n_nets == 1u ? "" : "s");
     {
         int bad = st == WIFI_FAILED && plat_wifi_fail() == WIFI_FAIL_RADIO, gone = ui.lost_t && now - ui.lost_t < 5000u;
-        text_right(234, 2, bad ? "radio failed" : gone ? "network lost" : ui.joined && !ui.bt ? "joined" :
-                   st < WIFI_ON && !n_nets ? "starting radio" : ui.frozen ? "frozen" : t,
-                   bad || gone || ui.frozen ? C_ORANGE : C_GRAY);
+        text_right(234, 3, bad ? "radio failed" : gone ? "network lost" : ui.joined && !ui.bt ? "joined" :
+                   st < WIFI_ON && !n_nets ? "starting radio" : ui.frozen ? "frozen" : ui.track ? "tracking" : mute ? "sound off" : t,
+                   bad || gone || ui.frozen || ui.track || mute ? C_ORANGE : C_LAB);
     }
-    cv_text(6, 19, &FONT_XS, "name", C_DIM);
-    if (mute || ui.track)
-        cv_text(70, 19, &FONT_XS, mute ? "sound off" : "tracking", C_ORANGE);
-    if (!ui.bt)
-        text_right(174, 19, "ch", C_DIM);
-    text_right(234, 19, ui.bt ? "signal" : "dBm", C_DIM);
-    cv_rect(0, 34, 240, 1, C_LINE);
+    cv_rect(0, TOP_H - 2, 240, 1, C_LINE);
     cv_blit(0, 0);
     for (r = 0; r < ROWS; r++)
         draw_row(r, now);
-    cv_begin(240, 240 - 36 - ROWS * ROW_H, C_BLACK);
+    cv_begin(240, 240 - TOP_H - ROWS * ROW_H, C_BLACK);
     cv_rect(0, 0, 240, 1, C_LINE);
-    if (ui.sel < (int32_t)n_nets) {      /* the picked one: its address and security */
+    if (ui.sel < (int32_t)n_nets) {      /* the picked one: its address, channel and security */
         const struct net *n = &nets[ui.sel];
         for (r = 0, p = t; r < 6; r++) {
             *p++ = HEX[n->ap.bssid[r] >> 4];
             *p++ = HEX[n->ap.bssid[r] & 15u];
             *p++ = r < 5 ? ':' : 0;
         }
-        cv_text(6, 8, &FONT_XS, t, C_GRAY);
-        if (!ui.bt)
-            text_right(234, 8, sec_name(n->ap.sec), n->ap.sec == PLAT_WIFI_SEC_OPEN ? C_ORANGE : C_GRAY);
-        else if (n->ap.sec == BT_NAMED && n->ap.ch)
-            text_right(234, 8, KIND[n->ap.ch].name, C_GRAY);
+        cv_text(6, 10, &FONT_B, t, C_LAB);
+        if (!ui.bt) {
+            p = put(put_int(put(t, "ch "), n->ap.ch), "  ");
+            put(p, sec_name(n->ap.sec));
+            text_right(234, 10, t, n->ap.sec == PLAT_WIFI_SEC_OPEN ? C_ORANGE : C_LAB);
+        } else if (n->ap.sec == BT_NAMED && n->ap.ch)
+            text_right(234, 10, KIND[n->ap.ch].name, C_LAB);
     }
-    cv_blit(0, (uint32_t)(36 + ROWS * ROW_H));
+    cv_blit(0, (uint32_t)(TOP_H + ROWS * ROW_H));
 }
 
 #ifdef PLAT_HOST

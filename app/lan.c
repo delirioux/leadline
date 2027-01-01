@@ -264,17 +264,17 @@ static int q_verdict(const char **a, const char **b)   /* 1: a warning */
         *a = "Nothing answers";
         *b = "joined, but no way through";
     } else if (g == Q_POOR || g == Q_DEAD) {
-        *a = g == Q_DEAD ? "The gateway does not answer" : "The Wi-Fi is unsteady";
-        *b = g == Q_DEAD ? "the outside does" : "come closer, or a busy channel";
+        *a = g == Q_DEAD ? "No gateway" : "Wi-Fi is unsteady";
+        *b = g == Q_DEAD ? "but the outside answers" : "come closer, or busy channel";
     } else if (c == Q_DEAD && o == Q_DEAD) {
-        *a = "Wi-Fi is fine, no answer outside";
-        *b = "no internet, or outside DNS is blocked";
+        *a = "No answer outside";
+        *b = "no internet, or DNS blocked";
     } else if (c != Q_OK && o != Q_OK) {
-        *a = "Wi-Fi is fine, the line is not";
-        *b = "look at the internet side";
+        *a = "Line is unsteady";
+        *b = "Wi-Fi is fine, look outside";
     } else if (c != Q_OK || o != Q_OK) {
-        *a = c != Q_OK ? "Only 1.1.1.1 is poor" : "Only 8.8.8.8 is poor";
-        *b = "not this network's fault";
+        *a = c != Q_OK ? "1.1.1.1 is poor" : "8.8.8.8 is poor";
+        *b = "only that one, not this network";
     } else {
         *a = "All good";
         return 0;

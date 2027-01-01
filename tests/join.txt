@@ -7,58 +7,62 @@ expect nets 1
 tap SEQ
 wait 100
 expect page 2
-turn K2 4
-wait 40
-turn K1 8
-wait 40
+turn K4 1
+wait 60
+turn K2 2
+wait 60
+turn K1 4
+wait 60
 tap SEQ
 wait 60
-turn K2 -4
-wait 40
-turn K1 -4
-wait 40
+turn K4 -1
+wait 60
+turn K1 4
+wait 60
 tap SEQ
 wait 60
 turn K1 -2
-wait 40
+wait 60
 tap SEQ
 wait 60
-turn K2 1
-wait 40
-turn K1 5
-wait 40
+turn K2 2
+wait 60
+turn K1 1
+wait 60
 tap SEQ
 wait 60
-turn K2 -1
-wait 40
-turn K1 -3
-wait 40
+turn K2 -2
+wait 60
+turn K1 1
+wait 60
 tap SEQ
 wait 60
-turn K2 1
-wait 40
-turn K1 5
-wait 40
+turn K2 2
+wait 60
+turn K1 1
+wait 60
 tap SEQ
 wait 60
-turn K2 8
-wait 40
-turn K1 -3
-wait 40
+turn K4 3
+wait 60
+turn K2 3
+wait 60
+turn K1 6
+wait 60
 tap SEQ
 wait 60
-turn K2 -3
-wait 40
-turn K1 -5
-wait 40
+turn K4 -1
+wait 60
+turn K1 1
+wait 60
 tap SEQ
 wait 60
 turn K1 1
-wait 40
+wait 60
 tap SEQ
 wait 60
 turn K1 2
-wait 40
+wait 60
 tap SEQ
 wait 60
 expect typed 10
@@ -70,7 +74,7 @@ shot screen-password.png
 tap REC
 wait 60
 turn K1 -1
-wait 40
+wait 60
 tap SEQ
 wait 60
 expect typed 10

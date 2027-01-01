@@ -4,7 +4,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Pre-alpha, under development.** The scan test builds and runs in the simulator; it has not been tried on an FM-1 yet.
+**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network and the quality pages have only run in the simulator.
 
 ![The Wi-Fi list, with made-up networks](docs/screen-scan.png) ![The Bluetooth list, with made-up devices](docs/screen-bluetooth.png)
 
@@ -12,8 +12,8 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 
 ## What it does so far
 
-- Lists the access points heard, strongest first, with channel and signal in dBm
-- SELECT picks a row: its address and security (open, WPA2 or other) show at the bottom
+- Lists the access points heard, strongest first, with the signal in dBm
+- SELECT picks a row: its address, channel and security (open, WPA2 or other) show at the bottom
 - PLAY freezes the list, PLAY again goes on
 - Each access point gives a sonar ping when it is heard: the stronger, the higher and louder
 - REC held: only the picked one pings; OCT- turns the sound off and on; MASTER is the volume
@@ -25,7 +25,7 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 
 ![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
 
-The password: K1 goes along the characters, K2 up and down, K4 from small letters to capitals, digits and signs. SEQ adds the
+The password: K4 changes between small letters, capitals, digits and signs, K1 goes along them and K2 up and down. SEQ adds the
 character, REC wipes one, K3 moves the cursor, FX hides the text, PLAY joins, HOME gives up.
 
 Joined, HOME goes round Wi-Fi, Bluetooth and three more pages:
