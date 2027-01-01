@@ -6,6 +6,7 @@ set -e
 D="$(cd "$1" && pwd)"; BRANCH="$2"; OUT="$3"
 V="$(sed -n 's/^# version: *//p' "$D/app/fm1.toml")"
 [ -n "$V" ] || { echo "no '# version:' line in $D/app/fm1.toml"; exit 1; }
+if [ -z "$BUILT" ]; then                  # BUILT=1: this checkout is built already, only its site is made
 "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig
 python3 "$D/base/tools/build.py" "$D/app" --host
 for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
@@ -16,6 +17,7 @@ for T in arp names; do
 done
 python3 "$D/base/tools/build.py" "$D/app" --release "$V"
 python3 "$D/base/tools/build.py" "$D/app" --web --release "$V"
+fi
 L="$D/app/site/landing.md"; cp "$L" "$L.keep"
 if [ "$BRANCH" = dev ]; then
     sed -i '1s/$/ dev/; 2a **The newest build, from the dev branch.** [To the main build](../)\n' "$L"

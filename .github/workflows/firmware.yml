@@ -38,11 +38,21 @@ jobs:
           python-version: "3.13"
       - name: Python packages
         run: pip install Pillow fonttools
+      - uses: actions/cache@v4                # the toolchain's downloads (setup_toolchain.sh checks them again)
+        with:
+          path: |
+            main/base/.toolchain/downloads
+            dev/base/.toolchain/downloads
+          key: toolchain-${{ hashFiles('main/base/tools/toolchain.lock', 'dev/base/tools/toolchain.lock') }}
       - name: main, at the site's root
         run: dev/tools/build_site.sh main main "$PWD/_site"
       - name: dev, under dev/
         run: |
-          dev/tools/build_site.sh dev dev "$PWD/_dev"
+          if [ "$(git -C main rev-parse HEAD)" = "$(git -C dev rev-parse HEAD)" ]; then   # the same commit: built once
+            BUILT=1 dev/tools/build_site.sh main dev "$PWD/_dev"
+          else
+            dev/tools/build_site.sh dev dev "$PWD/_dev"
+          fi
           mv _dev _site/dev
       - uses: actions/upload-artifact@v4
         with:
@@ -50,6 +60,7 @@ jobs:
           path: |
             main/app/build/leadline-*.fwsc
             dev/app/build/leadline-*.fwsc
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
