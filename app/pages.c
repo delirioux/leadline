@@ -56,7 +56,7 @@ static void entry_poll(void)
         ent.msg = plat_wifi_fail() == WIFI_FAIL_HANDSHAKE ? "not let in: wrong password?" : plat_wifi_why();
     }
 }
-static int32_t row_len(int32_t r) { return (int32_t)strlen(CHARS[r]); }
+static int32_t row_len(int32_t r) { return text_len(CHARS[r]); }
 static void entry_input(uint32_t down, const int32_t *e)
 {
     int32_t i;

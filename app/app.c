@@ -318,6 +318,13 @@ static char *put(char *d, const char *s)
     *d = 0;
     return d;
 }
+static int32_t text_len(const char *s)   /* (the FM-1 build has no strlen) */
+{
+    int32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
 static char *put_int(char *d, int32_t v)
 {
     char t[12];
@@ -353,7 +360,7 @@ static void draw_row(int32_t r, uint32_t now)
         if (i == ui.sel)
             cv_rect(0, 0, 240, ROW_H - 2, C_LINE);
         ssid_text(t, n->ap.ssid, n->ap.ssid_len);
-        k = (int32_t)strlen(t);
+        k = text_len(t);
         if (ui.bt && n->ap.sec != BT_NAMED)
             k = (int32_t)(put(t, KIND[n->ap.ch].name) - t);
         while (k > 1 && text_w(&FONT_XS, t) > (ui.bt ? 180 : 138))   /* too long: cut, two dots */
