@@ -1,0 +1,12 @@
+{
+  "what": "Wi-Fi, Bluetooth and network diagnosis on the FM-1. Scans networks, devices and channels, with a ping that rises as you get closer. Connected: quality over time, dropouts, devices on the network and their open ports, DNS, the route out, and a report as a QR code. A tool, not a synth.",
+  "displayname": "Leadline",
+  "author": "delirioux",
+  "kinds": ["other"],
+  "devices": ["m-vave-fm-1"],
+  "play": "https://delirioux.github.io/leadline/emu/",
+  "cheat": "https://delirioux.github.io/leadline/leadline-cheatsheet.pdf",
+  "image": "docs/screen-scan.png",
+  "color": "#4FD1C5",
+  "sounds": "none"
+}

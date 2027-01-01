@@ -59,7 +59,7 @@ open(p, "w", encoding="utf-8").write(s)
 P
 rm -f "$OUT"/firmware/m-bootloader-*
 # the cheat sheet, shown on the page itself (the landing text knows links only)
-cp "$D/docs/leadline-cheatsheet.png" "$OUT/"
+cp "$D/docs/leadline-cheatsheet.png" "$D/docs/leadline-cheatsheet.pdf" "$OUT/"
 python3 - "$OUT/index.html" <<'P'
 import sys
 p = sys.argv[1]
