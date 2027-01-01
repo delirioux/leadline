@@ -22,3 +22,13 @@ else
 fi
 python3 "$D/base/tools/make_site.py" "$D/app" "$D/app/build/leadline-$V.fwsc" "$V" "$OUT"
 mv "$L.keep" "$L"
+# no m-bootloader offer: Leadline's installer changes the firmware only
+python3 - "$OUT/install/index.html" <<'P'
+import re, sys
+p = sys.argv[1]
+s, n = re.subn(r'"boot": \{[^{}]*\}', '"boot": null', open(p, encoding="utf-8").read())
+if n != 1:
+    sys.exit(f"{p}: the m-bootloader entry not found ({n})")
+open(p, "w", encoding="utf-8").write(s)
+P
+rm -f "$OUT"/firmware/m-bootloader-*
