@@ -36,3 +36,15 @@ wait 2000
 expect crowd 48
 expect queued 1
 release REC
+# HOME: the Bluetooth list (the simulator has one device, "BLE MIDI"), then made-up ones, and back
+tap HOME
+wait 5000
+expect nets 1
+expect named 1
+expect bt_crowd 9
+expect named 4
+wait 1200
+shot screen-bluetooth.png
+tap HOME
+wait 500
+expect nets 48

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Leadline's build settings (base/tools/build.py)
-# version: 0.2
+# version: 0.3
 name = "LEADLINE"
 id_prefix = "FM-1_47532354"    # 47 + LEADLI on a phone keypad; fm1-base adds the version (XXYYZZ)
 usb_manufacturer = "delirioux"
 usb_product = "LEADLINE FM-1"
-ble = true                     # the radio is started by the open Bluetooth stack; Leadline then turns Bluetooth off
+ble = true                     # the radio is started by the open Bluetooth stack; Leadline uses Bluetooth only to scan
 ble_stack = "own"
+ble_central = 3                # the Bluetooth scan, without pairing
 wifi = true
 wifi_stack = "own"             # fm1-base's open Wi-Fi stack: nothing of JieLi's binary libraries
 usb_audio_in = false

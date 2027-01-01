@@ -17,6 +17,8 @@ enum { OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
 uint8_t *app_wifi_store(void);
 void app_wifi_store_dirty(void);
 
+#define APP_BLE_PEERS                    /* every Bluetooth advertisement heard comes to app_ble_scan_report */
+
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void app_panic(void);

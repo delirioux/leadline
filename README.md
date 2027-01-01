@@ -6,7 +6,7 @@ A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you
 
 **Pre-alpha, under development.** The scan test builds and runs in the simulator; it has not been tried on an FM-1 yet.
 
-![The scan list, with made-up networks](docs/screen-scan.png)
+![The Wi-Fi list, with made-up networks](docs/screen-scan.png) ![The Bluetooth list, with made-up devices](docs/screen-bluetooth.png)
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
 
@@ -17,7 +17,14 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 - PLAY freezes the list, PLAY again goes on
 - Each access point gives a sonar ping when it is heard: the stronger, the higher and louder
 - REC held: only the picked one pings; OCT- turns the sound off and on; MASTER is the volume
+- HOME changes to the Bluetooth devices around and back: by name where a device gives one, else its maker or kind
 - 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
+
+## About the Bluetooth list
+
+It shows Bluetooth Low Energy devices that announce themselves and can be connected to; beacons that only broadcast and
+classic Bluetooth are left out. It never connects or pairs. The signal is relative, 0 to 100, not dBm. A phone changes its
+address now and then, so it can show up twice, and mostly without a name.
 
 ## Install
 
