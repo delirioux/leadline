@@ -114,8 +114,17 @@ Leadline is for looking at networks and stays that: no synth, no radio player.
 Built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0), with Henri David's open Wi-Fi stack from
 [Optimist](https://github.com/w0ts/optimist). The makers of MAC addresses are from the IEEE's public registry.
 
-The keys that fill up with the progress bar while it installs are KarolGralewski's, in the update loader of
-[felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita (Hügelton Instruments), the board support under it all.
+The board support under it all is [felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita (Hügelton Instruments), whose
+[Felucca](https://github.com/hugelton/Felucca) fm1-base grew from.
+
+The screen while it installs is felucca-bsp's update loader: the screen and its bar by Charles Vestal; the percentage, USB LOST, DONE and the
+moving piece while it waits by Henri David; the keys that fill up with the bar by KarolGralewski. The panel's setup, for the right colours on
+newer FM-1s, was found by Jake Handy and is in the board support by Drew Robinson.
+
+Also in the base: Kerem Kilic (Ellic Studio), Adrien Tibi (Recursive Field Instruments), Chris Farrell (the web installer's checks), Julius
+Vitkauskas, and everyone in [fm1-base's credits](https://github.com/charlesvestal/fm1-base/blob/main/CREDITS.md). The radio's start-up data is
+Zhuhai Jieli Technology's (Apache-2.0), the elliptic-curve code Kenneth MacKay's micro-ecc. The letters are Barlow by The Barlow Project Authors
+(SIL OFL 1.1). The colours for colour blindness are after Okabe and Ito. The System, About page on the FM-1 names everybody.
 
 ## Licence
 
