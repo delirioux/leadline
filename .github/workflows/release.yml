@@ -1,0 +1,45 @@
+# A release of main, made when its owner presses "Run workflow": built from source, tested, leadline-X.fwsc attached.
+# The version is the "# version:" line of app/fm1.toml, the text docs/release-notes.md. A version released already is refused.
+name: release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write                         # to make the release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
+          submodules: recursive
+      - name: the version
+        run: |
+          V="$(sed -n 's/^# version: *//p' main/app/fm1.toml)"
+          [ -n "$V" ]
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::v$V is released already"; exit 1; fi
+          echo "V=$V" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install Pillow fonttools
+      - uses: actions/cache/restore@v6      # the toolchain's downloads, as firmware.yml keeps them
+        with:
+          path: |
+            main/base/.toolchain/downloads
+            dev/base/.toolchain/downloads
+          key: toolchain-release
+          restore-keys: toolchain-
+      - name: build and test
+        run: main/tools/build_site.sh main main "$PWD/_site"
+      - name: release
+        run: |
+          F="main/app/build/leadline-$V.fwsc"
+          sha256sum "$F"
+          gh release create "v$V" "$F" -R "$GITHUB_REPOSITORY" --target "$(git -C main rev-parse HEAD)" --title "Leadline $V" --notes-file main/docs/release-notes.md
