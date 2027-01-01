@@ -5,6 +5,13 @@ wifi_net HARBOUR secret123 6
 wait 5000
 expect nets 1
 expect top_dbm -50
+expect sounding 1
+tap OCT-
+wait 3500
+expect sounding 0
+tap OCT-
+wait 3000
+expect sounding 1
 wifi_air rssi -70
 wait 20000
 expect top_dbm -70
@@ -23,3 +30,9 @@ turn SELECT 1
 wait 300
 expect sel 1
 shot screen-scan.png
+# REC held: only the picked one pings (a crowd heard again: one of its 60)
+press REC
+wait 2000
+expect crowd 48
+expect queued 1
+release REC

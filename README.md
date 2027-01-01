@@ -10,11 +10,13 @@ A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
 
-## What the scan test does
+## What it does so far
 
 - Lists the access points heard, strongest first, with channel and signal in dBm
 - SELECT picks a row: its address and security (open, WPA2 or other) show at the bottom
 - PLAY freezes the list, PLAY again goes on
+- Each access point gives a sonar ping when it is heard: the stronger, the higher and louder
+- REC held: only the picked one pings; OCT- turns the sound off and on; MASTER is the volume
 - 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
 
 ## Install
@@ -36,7 +38,7 @@ The installer needs `mido` and `python-rtmidi`.
 ## The plan
 
 - A channel view that shows where it is crowded
-- A tracking mode for one access point, with a tone that rises as you get closer
+- Faster tracking of one access point, by staying on its channel
 
 It only listens: it joins no network and keeps no passwords.
 
