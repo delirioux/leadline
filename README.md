@@ -4,17 +4,41 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Under development: there is no firmware to install yet.**
+**Pre-alpha, under development.** The scan test builds and runs in the simulator; it has not been tried on an FM-1 yet.
+
+![The scan list, with made-up networks](docs/screen-scan.png)
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
 
+## What the scan test does
+
+- Lists the access points heard, strongest first, with channel and signal in dBm
+- SELECT picks a row: its address and security (open, WPA2 or other) show at the bottom
+- PLAY freezes the list, PLAY again goes on
+- 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
+
+## Build
+
+    git clone --recurse-submodules -b dev https://github.com/delirioux/leadline
+    cd leadline/base
+    tools/setup_toolchain.sh --only jieli,ac79-sdk,zig
+    python3 tools/build.py ../app
+    python3 tools/fm1_install.py ../app/build/leadline.fwsc
+
+The installer needs `mido` and `python-rtmidi`. Back up first: installing replaces the firmware, and the radio's settings
+are kept at 0xDE000, where Felucca-based firmwares keep user presets.
+
 ## The plan
 
-- A list of the networks around, strongest first: name, channel, security and signal in dBm
 - A channel view that shows where it is crowded
 - A tracking mode for one access point, with a tone that rises as you get closer
 
 It only listens: it joins no network and keeps no passwords.
+
+## Credits
+
+Built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0), with Henri David's open Wi-Fi stack from
+[Optimist](https://github.com/w0ts/optimist).
 
 ## Licence
 

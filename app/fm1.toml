@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Leadline's build settings (base/tools/build.py)
+name = "LEADLINE"
+id_prefix = "FM-1_4769"        # provisional: confirm with The Firmware Hub before a release
+usb_manufacturer = "delirioux"
+usb_product = "LEADLINE FM-1"
+ble = true                     # the radio is started by the open Bluetooth stack; Leadline then turns Bluetooth off
+ble_stack = "own"
+wifi = true
+wifi_stack = "own"             # fm1-base's open Wi-Fi stack: nothing of JieLi's binary libraries
+usb_audio_in = false
+usb_audio_out = false
+tagline = "a pocket Wi-Fi scanner for the FM-1"
+repo = "https://github.com/delirioux/leadline"
+licence = "GPL-3.0-only"
+credits = "Built on fm1-base by Charles Vestal, with Henri David's open Wi-Fi stack from Optimist."
+author = "delirioux"
+description = "A pocket Wi-Fi scanner for the FM-1, sounding out the networks around you."
+tags = ["utility"]
