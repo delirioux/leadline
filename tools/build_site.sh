@@ -43,6 +43,15 @@ for a, b in (('  <h2 data-t="reporth">', '  <p><a href="../" data-t="manual">'),
     if i < 0 or j < 0:
         sys.exit(f"{p}: the crash report section not found ({a})")
     s = s[:i] + s[j:]
+for a, b in (('    <p class="opt"><input type="checkbox" id="bakok"><label for="bakok" data-t="bakok"></label></p>\n', ""),   # the warning, no tick to set
+             ('id="confirmgo" value="go" disabled', 'id="confirmgo" value="go"'),
+             ('$("bakok").addEventListener("change", () => { $("confirmgo").disabled = !$("bakok").checked; });\n', "")):
+    if s.count(a) != 1:
+        sys.exit(f"{p}: the backup tick not found ({a})")
+    s = s.replace(a, b)
+s, n = re.subn(r'  \$\("bakok"\)\.checked = false;[^\n]*\n  \$\("confirmgo"\)\.disabled = true;\n', "", s)
+if n != 1:
+    sys.exit(f"{p}: the backup tick's reset not found")
 open(p, "w", encoding="utf-8").write(s)
 P
 rm -f "$OUT"/firmware/m-bootloader-*
