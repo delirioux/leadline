@@ -1,0 +1,10 @@
+# the hub card's screen (docs/leadline-hub.png): a dozen networks on the Channels page
+wait 1500
+turn K1 2
+wait 100
+tap SEQ
+wait 3000
+expect page 10
+expect dozen 12
+wait 400
+shot screen-card.png
