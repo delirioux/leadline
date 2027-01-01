@@ -60,7 +60,7 @@ The main page now begins with the verdict, such as "All good", or what is wrong 
 
 ![System](docs/screen-system.png) ![About](docs/screen-about.png)
 
-The theme, the sound and the brightness, kept when the FM-1 goes off. About shows who made it all; KNOB 1 scrolls.
+The theme, the sound, the length of a ping (short, medium or long) and the brightness, kept when the FM-1 goes off. About shows who made it all; KNOB 1 scrolls.
 
 Themes: Leadline, Black and white, Daylight, Night, and one for each kind of colour blindness: Deuteranopia (green-blind), Protanopia
 (red-blind) and Tritanopia (blue-blind). Black and white is for who sees no colour at all. Whatever the theme, a warning also has a "!".

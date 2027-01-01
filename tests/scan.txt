@@ -80,7 +80,25 @@ wait 100
 tap SEQ
 wait 300
 expect muted 1
-turn K1 2
+tap SEQ
+wait 300
+expect muted 0
+# (the pings until here; then only the sample)
+expect sounding 1
+expect sounding 0
+turn K1 1
+wait 100
+tap SEQ
+wait 300
+expect ping_length 2
+expect sounding 1
+shot screen-system.png
+turn K1 -1
+wait 100
+tap SEQ
+wait 300
+expect muted 1
+turn K1 3
 wait 100
 tap SEQ
 wait 300
@@ -99,3 +117,4 @@ reboot
 wait 1500
 expect theme 1
 expect muted 1
+expect ping_length 2

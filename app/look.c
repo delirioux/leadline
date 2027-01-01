@@ -3,7 +3,7 @@
 /* How it looks: the settings kept, the themes, the text in three sizes, the rows of every list (the picked one big).
  * No meaning by colour alone: a warning has its sign, a line in a graph its name. */
 #define SET_MAGIC 0x4C45u
-static struct { uint16_t magic; uint8_t ver, theme, silent, bright; } set = {SET_MAGIC, 2, 0, 0, 3};
+static struct { uint16_t magic; uint8_t ver, theme, silent, bright, ping, spare; } set = {SET_MAGIC, 2, 0, 0, 3, 1, 0};
 static uint32_t set_t;                   /* ms of the last change not yet saved, 0 none */
 
 struct theme {
@@ -49,14 +49,17 @@ static void set_save(void)
 static void set_load(void)
 {
     uint8_t b[sizeof set];
-    if (plat_store_load(OBJ_SETTINGS, b, sizeof b) == (int)sizeof b && b[0] == (SET_MAGIC & 255u) && b[1] == SET_MAGIC >> 8 && (b[2] == 1u || b[2] == 2u)) {
-        memcpy(&set, b, sizeof b);
+    int n = plat_store_load(OBJ_SETTINGS, b, sizeof b);
+    if (n >= 6 && b[0] == (SET_MAGIC & 255u) && b[1] == SET_MAGIC >> 8 && (b[2] == 1u || b[2] == 2u)) {
+        memcpy(&set, b, (uint32_t)n);    /* (1.0 had no ping length yet: it stays medium) */
         if (set.ver == 1u && set.theme > 1u)
             set.theme += 2u;             /* (0.7 had one theme for colour blindness, three now) */
         set.ver = 2;
     }
     if (set.theme >= THEMES)
         set.theme = 0;
+    if (set.ping > 2u)
+        set.ping = 1;
     if (set.bright > 3u)
         set.bright = 3;
 }

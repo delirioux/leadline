@@ -112,7 +112,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 y = y * (int32_t)voice[v].at++ >> 6;
             s += y * (int32_t)voice[v].amp;
             voice[v].ph += voice[v].inc;
-            voice[v].env -= voice[v].env >> 11;                  /* falls to a third in 0.05 s: a tick more than a tone */
+            voice[v].env -= voice[v].env >> (11u + set.ping);    /* falls to a third in 0.05, 0.09 or 0.19 s */
             if (voice[v].env < 1u << 14)
                 voice[v].env = 0;
         }
@@ -454,10 +454,10 @@ static void home_open(void)
 
 #include "about.c"
 /* ---- the system page */
-enum { S_THEME, S_SOUND, S_BRIGHT, S_ABOUT, S_ROWS };
+enum { S_THEME, S_SOUND, S_PING, S_BRIGHT, S_ABOUT, S_ROWS };
 static void page_system(void)
 {
-    static const char *const NAME[] = {"Theme", "Sound", "Brightness", "About"}, *const BR[] = {"25%", "50%", "75%", "100%"};
+    static const char *const NAME[] = {"Theme", "Sound", "Ping", "Brightness", "About"}, *const BR[] = {"25%", "50%", "75%", "100%"};
     int32_t i, y = TOP_H;
     head("System", set_t ? "saving ..." : "saved", T_GOOD);
     for (i = 0; i < S_ROWS; i++) {
@@ -470,6 +470,10 @@ static void page_system(void)
             r.right = mute ? "off" : "on";
             r.sub = "pings and ticks";
             r.sub2 = "volume: MASTER";
+        } else if (i == S_PING) {
+            static const char *const LEN[] = {"short", "medium", "long"};
+            r.right = LEN[set.ping];
+            r.sub = "how long each one sounds";
         } else if (i == S_BRIGHT) {
             r.right = BR[set.bright];
             r.sub = "of the screen";
@@ -479,10 +483,6 @@ static void page_system(void)
         }
         y = row_draw(y, i == ui.ssel, &r);
     }
-    for (i = 0; i < 6; i++) {            /* the theme's colours */
-        const uint16_t C[] = {T_TEXT, T_GOOD, T_WARN, T_BT, TH.two, TH.three};
-        cv_rect(8 + i * 38, y + 8, 32, 14, C[i]);
-    }
     foot(ui.ssel == S_ABOUT ? "open" : "change", "HOME: back");
 }
 static void sys_ok(void)
@@ -491,7 +491,10 @@ static void sys_ok(void)
         set.theme = (uint8_t)((set.theme + 1u) % THEMES);
     else if (ui.ssel == S_SOUND)
         set.silent = !set.silent;
-    else if (ui.ssel == S_BRIGHT) {
+    else if (ui.ssel == S_PING) {
+        set.ping = (uint8_t)((set.ping + 1u) % 3u);
+        ping(-55);                       /* (to hear it) */
+    } else if (ui.ssel == S_BRIGHT) {
         set.bright = (uint8_t)((set.bright + 1u) % 4u);
         plat_backlight(4u + 4u * set.bright);
     } else {
@@ -813,7 +816,9 @@ int app_expect(const char *what, int *got)
         int32_t i;
         for (i = 0, *got = 0; i < ABOUT_N; i++)
             *got += text_w(&FONT_B, ABOUT[i]) > 222;
-    } else if (!strcmp(what, "theme"))
+    } else if (!strcmp(what, "ping_length"))
+        *got = set.ping;
+    else if (!strcmp(what, "theme"))
         *got = set.theme;
     else if (!strcmp(what, "following"))
         *got = ui.track != 0;
