@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2027 delirioux */
 /* The devices on the network joined: every address asked by ARP (three rounds, only while the page is open), then who
- * they are: the maker of the MAC, the router's name for them, mDNS, NetBIOS, SSDP. SEQ measures the picked one. */
+ * they are: the maker of the MAC, the router's name for them, mDNS, NetBIOS, SSDP. SEQ opens the picked one. */
 #include "oui.h"
 #include "names.c"
 #define DEV_MAX 96u
@@ -239,16 +239,21 @@ static void dev_input(uint32_t down, int32_t e)
 {
     dv.sel = clamp(dv.sel + e, 0, dv.n ? (int32_t)dv.n - 1 : 0);
     if ((down >> B_SEQ & 1u) && dv.n) {
-        const struct dev *d = &dev[dv.sel];
-        if (host[H_DEV].ip != d->ip) {
-            q_clear(H_DEV);
-            host[H_DEV].ip = d->ip;
-            dev_measure(d);
-        }
-        lan.sel = H_DEV;
-        lan.from_list = 1;               /* (HOME goes back to the list) */
-        page_go(P_QUAL);
+        ui.dsel = 0;
+        page_go(P_DEV);
     }
+}
+static void dev_quality(void)            /* the picked one measured, beside the gateway and the two outside */
+{
+    const struct dev *d = &dev[dv.sel];
+    if (host[H_DEV].ip != d->ip) {
+        q_clear(H_DEV);
+        host[H_DEV].ip = d->ip;
+        dev_measure(d);
+    }
+    lan.sel = H_DEV;
+    page_go(P_QUAL);
+    lan.from_list = 1;                   /* (HOME goes back to the device) */
 }
 static const char *dev_called(const struct dev *d) { return d->know ? d->name : "unnamed"; }
 static void page_devices(void)
@@ -281,5 +286,5 @@ static void page_devices(void)
     more(dv.top, n, ROWS, TOP_H);
     if (!n)
         cv_text(8, 100, &FONT_M, "Looking ...", T_LAB);
-    foot(n ? "measure" : 0, "HOME: back");
+    foot(n ? "open" : 0, "HOME: back");
 }

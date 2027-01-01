@@ -15,7 +15,8 @@ on it now. Save what you want to keep with that firmware's own backup before you
   [fm1-base](https://github.com/charlesvestal/fm1-base).
 
 KNOB 1 chooses, SEQ is OK, HOME goes back. It lists the Wi-Fi networks and Bluetooth devices around you; connected to a WPA2 network it
-tells how good the connection is, what is on the network and your address outside. The network and its password are forgotten when the
+tells how good the connection is, keeps every dropout, lists the devices and their open ports, tests the DNS and the route, and puts it all in
+a QR code for your phone. The network and its password are forgotten when the
 FM-1 goes off; the theme, sound and brightness are kept. 2.4 GHz only.
 
 M-VAVE and FM-1 are trademarks of their owners. Leadline is not affiliated with M-VAVE.

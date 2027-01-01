@@ -68,6 +68,18 @@ wait 300
 turn K1 1
 wait 100
 tap SEQ
+wait 4000
+# the channels: a crowd on 1, 6 and 11
+expect page 10
+expect crowd 48
+expect best_channel 11
+wait 300
+shot screen-channels.png
+tap HOME
+wait 300
+turn K1 1
+wait 100
+tap SEQ
 wait 300
 # the system page: the theme and the sound, kept over a restart
 expect page 8

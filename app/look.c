@@ -118,6 +118,19 @@ static void head(const char *a, const char *b, uint16_t c)
 {
     cv_text(6, 3, &FONT_B, a, c);
     text_right(234, 3, b, T_LAB);
+    {   /* the battery, where there is room for it: three bars, a plug's line when a computer feeds it */
+        int32_t v = plat_battery(), x = text_w(&FONT_B, a) + 16, i;
+        if (v >= 0 && x + 30 < 234 - text_w(&FONT_B, b)) {
+            uint16_t f = v ? T_LAB : T_WARN;
+            cv_rect(x, 6, 20, 11, f);
+            cv_rect(x + 20, 9, 2, 5, f);
+            cv_rect(x + 1, 7, 18, 9, T_BACK);
+            for (i = 0; i < (v > 3 ? 3 : v); i++)
+                cv_rect(x + 2 + i * 6, 8, 5, 7, v > 3 ? T_GOOD : f);
+            if (!v)
+                cv_text(x + 7, 3, &FONT_B, "!", T_WARN);
+        }
+    }
     cv_rect(0, TOP_H - 2, 240, 1, T_LINE);
 }
 static void foot(const char *ok, const char *right)

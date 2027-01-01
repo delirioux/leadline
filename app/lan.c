@@ -25,6 +25,7 @@ static struct {
 struct qs { uint32_t n, lost, last, best, mean, worst, jitter; };   /* n: answers; ms; last Q_LOST, Q_NONE */
 
 static void tick_sound(uint32_t h, uint32_t ms);
+static void lt_result(uint32_t h, int answered);
 
 #ifdef PLAT_HOST
 /* the simulator: answers after host_ms (0: none) */
@@ -52,6 +53,7 @@ static void q_put(uint32_t h, uint32_t v)
     host[h].ms10[host[h].at] = (uint16_t)v;
     host[h].at = (uint8_t)((host[h].at + 1u) % Q_N);
     host[h].wait = 0;
+    lt_result(h, v < Q_LOST);
 }
 static void q_done(uint32_t h, int64_t at)
 {

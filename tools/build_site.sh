@@ -4,13 +4,14 @@
 # main's site is the root and links to dev/; dev's goes in dev/ and links back.
 set -e
 D="$(cd "$1" && pwd)"; BRANCH="$2"; OUT="$3"
+"$(dirname "$0")/patch_base.sh" "$D"
 V="$(sed -n 's/^# version: *//p' "$D/app/fm1.toml")"
 [ -n "$V" ] || { echo "no '# version:' line in $D/app/fm1.toml"; exit 1; }
 if [ -z "$BUILT" ]; then                  # BUILT=1: this checkout is built already, only its site is made
 "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig
 python3 "$D/base/tools/build.py" "$D/app" --host
 for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
-for T in arp names; do
+for T in arp names raw qr; do
     [ -f "$D/tests/${T}_test.c" ] || continue
     cc -w -g -fsanitize=address,undefined -fno-sanitize-recover -I"$D/base/wifi" -I"$D/app" "$D/tests/${T}_test.c" -o "$D/app/build/${T}_test"
     "$D/app/build/${T}_test"

@@ -6,7 +6,7 @@ A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you
 
 **Version 1.0.** Made and tried on one FM-1, so it may have rough edges: install it at your own risk.
 
-![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
+![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Channels](docs/screen-channels.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
 
 (All screens here have made-up networks and devices.)
 
@@ -29,7 +29,10 @@ The main page counts the **Wi-Fi** networks and **Bluetooth** devices around, in
   kind. SEQ follows one by ear. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs. A phone changes its address
   now and then, so it can show up twice, and mostly without a name
 
-Each network and device pings as it is heard: the stronger, the higher and louder. REC held follows the picked one only.
+- **Channels**: how many networks are on each channel, how strong, and which of 1, 6 and 11 is the quietest
+
+Each network and device pings as it is heard: the stronger, the higher and louder. REC held follows the picked one only: the radio then stays
+on its channel, so it pings several times a second and you can walk towards it by ear.
 
 ## Connecting
 
@@ -38,12 +41,12 @@ Each network and device pings as it is heard: the stronger, the higher and loude
 KNOB 1 goes along the characters and KNOB 2 up and down. OCT+ goes on through small letters, capitals, digits and signs, OCT- goes back. SEQ
 adds the character, REC wipes one, KNOB 3 moves the cursor, FX hides the text, PLAY connects. WPA2 networks only.
 
-The network and its password are kept in memory only: switched off, the FM-1 has forgotten them. Only connect to and scan networks you
-may use: a sweep can show up in a network's monitoring.
+The network and its password are kept in memory only: switched off, the FM-1 has forgotten them. Only connect to and test networks you
+may use: a sweep or a look at ports can show up in a network's monitoring.
 
 ## Connected
 
-![Devices](docs/screen-devices.png) ![Addresses](docs/screen-network.png) ![One host](docs/screen-quality.png)
+![Devices](docs/screen-devices.png) ![A device](docs/screen-dev.png) ![Its ports](docs/screen-ports.png) ![The long test](docs/screen-long.png) ![DNS](docs/screen-dns.png) ![Route](docs/screen-route.png) ![Report](docs/screen-report.png) ![Addresses](docs/screen-network.png) ![One host](docs/screen-quality.png)
 
 The main page now begins with the verdict, such as "All good", or what is wrong and where to look.
 
@@ -51,7 +54,11 @@ The main page now begins with the verdict, such as "All good", or what is wrong 
   once a second, the gateway with ARP, the other two with a DNS question, so a network that blocks DNS to the outside shows them as not
   answering. The times have the FM-1's own few milliseconds in them
 - **Devices**: what is on the network, by address. The name comes from the router, mDNS, NetBIOS or SSDP, else it is the maker of the MAC
-  address. SEQ measures the picked one
+  address. SEQ opens one: whether it answers a ping, its quality over time, and which of 28 common ports are open
+- **Tests**: the **long test** runs by itself from the moment you connect and keeps every interruption: when, how long, and whether the Wi-Fi, the
+  router or the line was gone; a lost network is joined again by itself. **DNS** asks this network's server, 1.1.1.1 and 8.8.8.8 five new
+  names each. **Route** is the way to 1.1.1.1, hop by hop
+- **Report**: all of it as text in a QR code, for a phone to read. It has the network's name and addresses in it, so mind who you show it to
 - **Addresses**: yours, the router's, the DNS server's and the one outside
 - **Bluetooth**: as above; the measuring waits meanwhile
 - **Disconnect**
@@ -78,17 +85,16 @@ on it now. Save what you want to keep with that firmware's own backup before you
     git clone --recurse-submodules https://github.com/delirioux/leadline
     cd leadline/base
     tools/setup_toolchain.sh --only jieli,ac79-sdk,zig
+    ../tools/patch_base.sh
     python3 tools/build.py ../app
     python3 tools/fm1_install.py ../app/build/leadline.fwsc
+
+`patches/fm1-base.patch` is the few lines Leadline needs in fm1-base: ICMP and TCP answers handed to the app, and a scan that stays on one
+channel. They are MPL-2.0, as the files they change.
 
 The installer needs `mido` and `python-rtmidi`.
 
 Leadline is for looking at networks and stays that: no synth, no radio player.
-
-## The plan
-
-- A channel view that shows where it is crowded
-- Faster tracking of one access point, by staying on its channel
 
 ## Credits
 

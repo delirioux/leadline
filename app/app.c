@@ -30,15 +30,18 @@ static struct net list[2][NET_MAX];      /* Wi-Fi, Bluetooth */
 static uint32_t count[2];
 #define nets list[ui.bt]
 #define n_nets count[ui.bt]
-enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS, P_ABOUT };
+enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS, P_ABOUT,
+       P_CHAN, P_DEV, P_TESTS, P_LONG, P_DNS, P_ROUTE, P_PORTS, P_REPORT };
 static struct {
-    uint8_t page, joined;                /* joined: an address, the measuring runs */
+    uint8_t page, joined, relink;                /* joined: an address, the measuring runs; relink: the network went, joined again when it is back */
+    uint32_t relink_t;
     uint32_t lost_t;                     /* the network went: said for a moment */
     uint32_t btn, sorted, drawn;
-    int32_t sel, top, hsel, htop, ssel;  /* the lists', the main page's, the system page's */
+    int32_t sel, top, hsel, htop, ssel, tsel, dsel;  /* the lists', the main, system, tests and device page's */
     uint32_t turn_t;                     /* the main page: since when the radio is on this one */
     uint8_t quiet;
     uint8_t bt, bt_on, bt_asked;         /* the Bluetooth list; its scan runs; Bluetooth switched on for it */
+    uint8_t track_ch;                    /* its channel: the scan stays there, so it pings at every beacon */
     uint8_t track, track_id[6];          /* REC held: the one that pings */
 } ui;
 
@@ -289,15 +292,18 @@ static void radio_bt(int bt)             /* the one radio: Bluetooth's scan, or 
             wc_scan_clear();
     }
 }
+static void tl_page(uint32_t page);
 static void page_go(uint32_t page)
 {
     if (ui.page == P_SYS && set_t)
         set_save();
-    if (page == P_WIFI || page == P_BT || page == P_HOME) {
+    if (page == P_WIFI || page == P_BT || page == P_HOME || page == P_CHAN) {
         radio_bt(page == P_BT);
         if (ui.page == P_HOME)
             ui.sel = ui.top = 0;
     }
+    if (ui.page != page)
+        tl_page(page);
     ui.page = (uint8_t)page;
     ui.turn_t = plat_ms();
     ui.drawn = 0;
@@ -336,7 +342,20 @@ static void page_go(uint32_t page);
 static void net_leave(void);
 #include "lan.c"
 #include "pages.c"
+#include "raw.c"
+#include "longtest.c"
 #include "devices.c"
+#include "tools.c"
+static void tl_page(uint32_t page)       /* another page: its test ends, the new one's begins */
+{
+    tl_stop();
+    if (page == P_DEV || page == P_PORTS)
+        tl_start(page == P_DEV ? T_PING : T_PORTS, dev[dv.sel].ip, dev[dv.sel].has_mac ? dev[dv.sel].mac : 0);
+    else if (page == P_ROUTE || page == P_DNS)
+        tl_start(page == P_DNS ? T_DNS : T_ROUTE, 0x01010101u, 0);
+}
+#include "channels.c"
+#include "report.c"
 
 static const char *radio_says(void)      /* something to know before the count, 0: nothing */
 {
@@ -382,17 +401,18 @@ static void page_list(void)
     more(ui.top, n, ROWS, TOP_H);
     if (!n)
         cv_text(8, 100, &FONT_M, "Listening ...", T_LAB);
-    foot(!n ? 0 : ui.bt ? ui.track ? "stop" : "follow by ear" : "connect", "HOME: back");
+    foot(!n ? 0 : ui.bt ? ui.track ? "stop" : "follow by ear" : "connect", ui.bt ? "HOME: back" : "REC: follow");
 }
 
 /* ---- the main page */
-enum { M_WIFI, M_BT, M_QUAL, M_LAN, M_NET, M_LEAVE, M_SYS };
+enum { M_WIFI, M_BT, M_QUAL, M_LAN, M_NET, M_LEAVE, M_SYS, M_CHAN, M_TESTS, M_REPORT };
 static const struct { const char *name, *what; } MENU[] = {
     {"Wi-Fi", "networks around you"}, {"Bluetooth", "devices around you"}, {"Quality", "how good the connection is"},
     {"Devices", "what is on this network"}, {"Addresses", "yours, the router's, outside"}, {"Disconnect", "leave this network"},
-    {"System", "theme, sound, brightness"},
+    {"System", "theme, sound, brightness"}, {"Channels", "where it is crowded"}, {"Tests", "long test, DNS, route"},
+    {"Report", "a QR code for your phone"},
 };
-static const uint8_t M_OFF[] = {M_WIFI, M_BT, M_SYS}, M_ON[] = {M_QUAL, M_LAN, M_NET, M_BT, M_LEAVE, M_SYS};
+static const uint8_t M_OFF[] = {M_WIFI, M_BT, M_CHAN, M_SYS}, M_ON[] = {M_QUAL, M_LAN, M_TESTS, M_REPORT, M_NET, M_BT, M_LEAVE, M_SYS};
 static const uint8_t *menu(int32_t *n)
 {
     *n = ui.joined ? (int32_t)sizeof M_ON : (int32_t)sizeof M_OFF;
@@ -411,6 +431,11 @@ static void page_home(void)
         fit(t, &FONT_B, 160);
         put(put_int(c, plat_wifi_rssi()), " dBm");
         head(t, c, T_LAB);
+        if (ui.relink) {
+            warn = 1;
+            a = "Connection lost";
+            b = "trying to get it back";
+        }
         put(put(t, warn ? "! " : ""), a);
         cv_text(6, 27, &FONT_M, t, warn ? T_WARN : T_GOOD);
         q_stats(H_GW, &g);
@@ -442,14 +467,66 @@ static void page_home(void)
 }
 static void home_open(void)
 {
-    static const uint8_t TO[] = {P_WIFI, P_BT, P_COMP, P_LAN, P_NET, P_HOME, P_SYS};
+    static const uint8_t TO[] = {P_WIFI, P_BT, P_COMP, P_LAN, P_NET, P_HOME, P_SYS, P_CHAN, P_TESTS, P_REPORT};
     int32_t n;
     uint32_t k = menu(&n)[ui.hsel];
     if (k == M_LEAVE)
         net_leave();
     else {
+        if (k == M_REPORT)
+            report_make();
         page_go(TO[k]);
     }
+}
+/* ---- the tests page, and a device's */
+static const struct { const char *name, *what; } TEST[] = {
+    {"Long test", "runs by itself, every dropout kept"}, {"DNS", "is the name server good?"}, {"Route", "the way out, hop by hop"},
+};
+static void page_tests(void)
+{
+    char c[16];
+    int32_t i, y = TOP_H;
+    head("Tests", "", T_GOOD);
+    for (i = 0; i < 3; i++) {
+        struct row r = {TEST[i].name, c, TEST[i].what, 0, T_TEXT, lt.n ? T_WARN : T_GOOD, -1};
+        c[0] = 0;
+        if (!i)
+            put(put_int(put(c, lt.n ? "! " : ""), (int32_t)lt.n), "");
+        y = row_draw(y, i == ui.tsel, &r);
+    }
+    foot("open", "HOME: back");
+}
+static void page_dev(void)
+{
+    const struct dev *d = &dev[clamp(dv.sel, 0, (int32_t)DEV_MAX - 1)];
+    const char *m = d->has_mac ? oui_name(d->mac) : 0;
+    char t[40], s[NAME_MAX + 1u];
+    int32_t i, y;
+    ssid_text(s, (const uint8_t *)dev_called(d), text_len(dev_called(d)));
+    fit(s, &FONT_M, 226);
+    head("Device", "", T_GOOD);
+    cv_text(6, 27, &FONT_M, s, T_TEXT);
+    put_ip(t, d->ip);
+    cv_text(6, 54, &FONT_B, t, T_LAB);
+    if (m)
+        text_right(234, 54, m, T_LAB);
+    if (d->has_mac) {
+        put_mac(t, d->mac);
+        cv_text(6, 72, &FONT_B, t, T_LAB);
+    }
+    if (tl.kind == T_PING) {
+        if (tl.pings)
+            put(put_int(put(t, "ping "), (int32_t)tl.ping_ms), " ms");
+        else
+            put(t, tl.done ? "no ping" : "ping ...");
+        text_right(234, 72, t, tl.pings ? T_GOOD : T_LAB);
+    }
+    cv_rect(0, 93, 240, 1, T_LINE);
+    for (i = 0, y = 97; i < 2; i++) {
+        struct row r = {i ? "Open ports" : "Quality", "", i ? "what it has on offer" : "how well it answers", 0, T_TEXT, T_GOOD, -1};
+        y = row_draw(y, i == ui.dsel, &r);
+    }
+    foot("open", "HOME: back");
 }
 
 #include "about.c"
@@ -576,6 +653,8 @@ static void net_leave(void)
     plat_wifi_leave();
     lan_stop();
     dev_stop();
+    tl_stop();
+    ui.relink = 0;
     ui.joined = 0;
     wc_scan_clear();
     count[0] = count[1] = 0;
@@ -591,32 +670,56 @@ static void net_poll(void)
         entry_wipe();
         lan_start();
         dev_start();
+        lt_start();
         ui.hsel = ui.htop = 0;
         page_go(P_HOME);
-    } else if (ui.joined && !net_up()) {
-        uint32_t t = plat_ms();
-        net_leave();
-        ui.lost_t = t ? t : 1u;
+    } else if (ui.joined && !net_up()) {   /* gone: kept trying, so that a long test goes on by itself */
+        uint32_t now = plat_ms();
+        if (!ui.relink) {
+            ui.relink = ui.bt ? 2 : 1;   /* (2: while Bluetooth had the radio: our own doing, no interruption) */
+            ui.relink_t = now;
+        } else if (!ui.bt && now - ui.relink_t >= 6000u && plat_wifi_state() != WIFI_JOINING && plat_wifi_state() != WIFI_ADDRESS) {
+            ui.relink_t = now;
+            (void)plat_wifi_join_ssid(ent.ap.ssid, ent.ap.ssid_len, 0);   /* (its key is still in memory) */
+        }
+        if (ui.relink == 1)
+            lt_state(LT_WIFI, 0);        /* (and how long already) */
+    } else if (ui.joined && ui.relink) {
+        uint32_t h;
+        if (ui.relink == 1)
+            lt_state(LT_OK, 0);
+        ui.relink = 0;
+        for (h = 0; h < H_CMP; h++)
+            lt.run[h] = 0;
+        for (h = 0; h < HOSTS; h++)
+            host[h].wait = 0;
+        lan.ext = 0;
+        ui.lost_t = 0;
     }
-    if (ui.joined && !ui.bt)             /* (the Bluetooth page has the radio to itself: the measuring waits) */
+    if (ui.joined && !ui.bt && !ui.relink) {   /* (the Bluetooth page has the radio to itself: the measuring waits) */
+        raw_hook();
         lan_poll();
-    if (ui.joined && ui.page == P_LAN) {
-        if (!dv.round && !dv.running)    /* the first time here */
-            dev_scan();
-        dev_poll();
+        tl_poll();
+        if (ui.page == P_LAN) {
+            if (!dv.round && !dv.running)    /* the first time here */
+                dev_scan();
+            dev_poll();
+        }
     }
 }
 
 /* ---- input and the main loop */
 static void back(void)                   /* HOME: one step */
 {
-    page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_QUAL && lan.from_list ? P_LAN : ui.page == P_ABOUT ? P_SYS : P_HOME);
+    page_go(ui.page == P_ENTRY ? P_WIFI : (ui.page == P_QUAL && lan.from_list) || ui.page == P_PORTS ? P_DEV : ui.page == P_DEV ? P_LAN :
+            ui.page == P_ABOUT ? P_SYS : ui.page == P_LONG || ui.page == P_DNS || ui.page == P_ROUTE ? P_TESTS : P_HOME);
 }
 static void list_input(uint32_t btn, uint32_t down, int32_t e)
 {
     int some = ui.sel < (int32_t)n_nets;
     if (some && ((down >> B_REC & 1u) || ((down >> B_SEQ & 1u) && ui.bt && !ui.track))) {   /* follow: REC held, or SEQ for a Bluetooth one */
         memcpy(ui.track_id, nets[ui.sel].ap.bssid, 6);
+        ui.track_ch = nets[ui.sel].ap.ch;
         ui.track = down >> B_REC & 1u ? 1 : 2;
     } else if ((ui.track == 1 && !(btn >> B_REC & 1u)) || (ui.track == 2 && ((down >> B_SEQ & 1u) || e)))
         ui.track = 0;
@@ -660,6 +763,21 @@ static void input(void)
         list_input(btn, down, turn);
     } else if (ui.page == P_LAN) {
         dev_input(down, turn);
+    } else if (ui.page == P_TESTS) {
+        static const uint8_t TO[] = {P_LONG, P_DNS, P_ROUTE};
+        ui.tsel = clamp(ui.tsel + turn, 0, 2);
+        if (ok)
+            page_go(TO[ui.tsel]);
+    } else if (ui.page == P_DEV) {
+        ui.dsel = clamp(ui.dsel + turn, 0, 1);
+        if (ok && ui.dsel)
+            page_go(P_PORTS);
+        else if (ok)
+            dev_quality();
+    } else if (ui.page == P_LONG) {
+        lt.top += turn;
+    } else if (ui.page == P_PORTS || ui.page == P_ROUTE) {
+        tl.top += turn;
     } else if (ui.page == P_ABOUT) {
         about_top = clamp(about_top + turn, 0, ABOUT_N - ABOUT_VIS);
     } else if (ui.page == P_SYS) {
@@ -681,7 +799,7 @@ static void input(void)
     else
         lit = (mute ? 0u : 1u << B_OCTDN) |
               (ui.page == P_HOME || ((ui.page == P_WIFI || ui.page == P_BT) && n_nets) || (ui.page == P_LAN && dv.n) ||
-               ui.page == P_SYS ? 1u << B_SEQ : 0u);
+               ui.page == P_SYS || ui.page == P_TESTS || ui.page == P_DEV ? 1u << B_SEQ : 0u);
     if (ui.page != P_HOME)
         lit |= 1u << B_HOME;
     plat_leds(btn | lit, 0);
@@ -748,7 +866,8 @@ void app_frame(void)
             ui.turn_t = now;
         }
     }
-    scan = !ui.joined && (ui.page == P_HOME || ui.page == P_WIFI) && !ui.bt;
+    scan = !ui.joined && (ui.page == P_HOME || ui.page == P_WIFI || ui.page == P_CHAN) && !ui.bt;
+    plat_wifi_scan_hold(ui.page == P_WIFI && ui.track ? ui.track_ch : 0);
     plat_wifi_scanning(scan);
     if (scan || ui.bt) {
         if (scan)
@@ -769,7 +888,8 @@ void app_frame(void)
     else if (set_t && now - set_t >= 3000u)
         set_save();
     if (now >= LOGO_MS && (!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
-        static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system, page_about};
+        static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system, page_about,
+                                              page_channels, page_dev, page_tests, page_long, page_dns, page_route, page_ports, page_report};
         ui.drawn = now ? now : 1u;
         page_draw(PAGE[ui.page]);
     }
@@ -810,7 +930,31 @@ int app_expect(const char *what, int *got)
         *got = (int)count[0];
     else if (!strcmp(what, "bt_count"))
         *got = (int)count[1];
-    else if (!strcmp(what, "about_end"))
+    else if (!strcmp(what, "interruptions"))
+        *got = (int)lt.n;
+    else if (!strcmp(what, "longest"))
+        *got = (int)lt.longest;
+    else if (!strcmp(what, "longest_kind"))
+        *got = lt.longest_kind;
+    else if (!strcmp(what, "open_ports")) {
+        uint32_t i;
+        for (i = 0, *got = 0; i < PORTS; i++)
+            *got += tl.port[i] == RAW_OPEN;
+    } else if (!strcmp(what, "hops"))
+        *got = tl.reached ? (int)tl.hops : -(int)tl.hops;
+    else if (!strcmp(what, "dns_ok"))
+        *got = (int)(tl.dns[0].n * 100u + tl.dns[1].n * 10u + tl.dns[2].n);
+    else if (!strcmp(what, "pings"))
+        *got = (int)tl.pings;
+    else if (!strcmp(what, "best_channel")) {
+        uint32_t cost[14];
+        *got = (int)chan_best(cost);
+    } else if (!strcmp(what, "report"))
+        *got = (int)report_n;
+    else if (!strncmp(what, "live", 4)) {   /* liveN: host N answers again */
+        host_ms[(uint32_t)(what[4] - '0') % HOSTS] = 9;
+        *got = 1;
+    } else if (!strcmp(what, "about_end"))
         *got = about_top == ABOUT_N - ABOUT_VIS;
     else if (!strcmp(what, "about_wide")) {   /* lines too long for the screen */
         int32_t i;

@@ -118,7 +118,7 @@ expect typed 0
 wait 14000
 expect outside 7
 shot screen-home.png
-turn K1 2
+turn K1 4
 wait 100
 tap SEQ
 wait 300
@@ -126,7 +126,7 @@ expect page 4
 shot screen-network.png
 tap HOME
 wait 200
-turn K1 -1
+turn K1 -3
 wait 100
 tap SEQ
 wait 14000
@@ -137,10 +137,29 @@ turn K1 3
 wait 300
 shot screen-devices.png
 tap SEQ
+wait 3000
+expect page 11
+expect pings 3
+shot screen-dev.png
+turn K1 1
+wait 100
+tap SEQ
+wait 6000
+expect page 16
+expect open_ports 3
+shot screen-ports.png
+tap HOME
+wait 300
+turn K1 -1
+wait 100
+tap SEQ
 wait 50000
 expect page 6
 expect grade3 0
 shot screen-device.png
+tap HOME
+wait 200
+expect page 11
 tap HOME
 wait 200
 expect page 5
@@ -168,7 +187,71 @@ shot screen-quality.png
 tap HOME
 wait 300
 expect page 0
-turn K1 4
+# the tests: what went wrong so far (1.1.1.1 alone is no interruption), then the line, then the router
+turn K1 2
+wait 100
+tap SEQ
+wait 300
+expect page 12
+expect interruptions 0
+tap SEQ
+wait 300
+expect page 13
+expect dead2 1
+wait 20000
+expect interruptions 1
+expect longest_kind 2
+expect live1 1
+expect live2 1
+wait 5000
+expect dead0 1
+expect dead1 1
+expect dead2 1
+wait 9000
+expect live0 1
+expect live1 1
+expect live2 1
+wait 4000
+expect longest_kind 2
+# the Wi-Fi gone for a while: joined again by itself
+wifi_net off
+wait 30000
+expect longest_kind 3
+wifi_net HARBOUR Secret_123 6
+wait 30000
+expect wifi_state 5
+shot screen-long.png
+tap HOME
+wait 200
+turn K1 1
+wait 100
+tap SEQ
+wait 8000
+expect page 14
+expect dns_ok 555
+shot screen-dns.png
+tap HOME
+wait 200
+turn K1 1
+wait 100
+tap SEQ
+wait 9000
+expect page 15
+expect hops 5
+shot screen-route.png
+tap HOME
+wait 200
+tap HOME
+wait 9000
+turn K1 1
+wait 100
+tap SEQ
+wait 400
+expect page 17
+shot screen-report.png
+tap HOME
+wait 200
+turn K1 3
 wait 100
 tap SEQ
 wait 6000
