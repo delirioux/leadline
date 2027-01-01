@@ -9,4 +9,4 @@ Wi-Fi, Bluetooth and network diagnosis on the FM-1.
 - **Report**: all of it as a QR code for your phone
 - A lost network is joined again by itself
 
-1.1.1 has a shorter identity number, as The Firmware Hub asks for; it is 1.1 otherwise.
+1.1.2 has the identity FM-1_47532354, the same for every release from now on; it is 1.1 otherwise.

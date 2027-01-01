@@ -36,6 +36,32 @@ index 4108af6..04c341d 100644
  void plat_wifi_scanning(int on);       /* scan again and again while on (a list on screen), nothing joined */
  int plat_wifi_join_ssid(const uint8_t *ssid, uint32_t len, const char *pass);   /* by name (any bytes): its strongest AP;
                                          * pass 0 or "": the saved key. 0 asked, -1 MODE OFF / AP or a bad name, -2 no
+diff --git a/tools/build.py b/tools/build.py
+index 2a0e15f..100492c 100755
+--- a/tools/build.py
++++ b/tools/build.py
+@@ -2728,7 +2728,7 @@ def main():
+         m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?(-[A-Za-z0-9]+)?", a.release)
+         if not m:
+             raise SystemExit(f"--release {a.release}: use X.Y[.Z][-suffix], up to two digits each")
+-        PRODUCT = prefix + "%02d%02d%02d" % (int(m[1]), int(m[2]), int(m[3] or 0))
++        PRODUCT = prefix + ("" if CONF.get("id_fixed") else "%02d%02d%02d" % (int(m[1]), int(m[2]), int(m[3] or 0)))
+         VERSION = a.release.upper()
+         RELEASE = a.release
+         name = f"{STEM}-{a.release}.fwsc"
+diff --git a/tools/make_site.py b/tools/make_site.py
+index 0505ac5..e29dfa3 100755
+--- a/tools/make_site.py
++++ b/tools/make_site.py
+@@ -133,7 +133,7 @@ def main(app, pkg, version, out):
+     file_name = conf["name"].lower()
+     raw = pkg.read_bytes()
+     product = product_of(raw)
+-    if not re.fullmatch(re.escape(conf.get("id_prefix", "FM-1_0")) + r"\d{6}", product):
++    if not re.fullmatch(re.escape(conf.get("id_prefix", "FM-1_0")) + ("" if conf.get("id_fixed") else r"\d{6}"), product):
+         raise SystemExit(f"{pkg}: identity {product!r}: make a release build (tools/build.py {app} --release X.Y)")
+     if b"FELUCCA-LOADER-1" not in raw:
+         raise SystemExit(f"{pkg}: no update loader in it")
 diff --git a/wifi/wifi_ip.c b/wifi/wifi_ip.c
 index 4086459..5c4deb5 100644
 --- a/wifi/wifi_ip.c

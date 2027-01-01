@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Leadline's build settings (base/tools/build.py)
-# version: 1.1.1
+# version: 1.1.2
 name = "LEADLINE"
-id_prefix = "FM-1_4753"        # 47 + LE on a phone keypad, four digits: the hub takes ten with the version fm1-base adds (XXYYZZ)
+id_prefix = "FM-1_47532354"    # 47 + LEADLI on a phone keypad; the hub takes eight digits at most, so
+id_fixed = true                # the version is not added to it: one number for every release (patches/fm1-base.patch)
 usb_manufacturer = "delirioux"
 usb_product = "LEADLINE FM-1"
 ble = true                     # the radio is started by the open Bluetooth stack; Leadline uses Bluetooth only to scan
