@@ -10,6 +10,8 @@ A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
 
+[Watch the video](docs/leadline-video.mp4): Leadline in use, 50 seconds.
+
 ![Cheat sheet](docs/leadline-cheatsheet.png)
 
 ## Three things to know

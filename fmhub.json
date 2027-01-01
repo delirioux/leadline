@@ -6,6 +6,7 @@
   "devices": ["m-vave-fm-1"],
   "play": "https://delirioux.github.io/leadline/emu/",
   "cheat": "https://delirioux.github.io/leadline/leadline-cheatsheet.pdf",
+  "video": "https://raw.githubusercontent.com/delirioux/leadline/main/docs/leadline-video.mp4",
   "image": "docs/screen-scan.png",
   "color": "#4FD1C5",
   "sounds": "none",

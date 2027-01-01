@@ -981,6 +981,9 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "sounding")) {   /* any sound since the last time */
         *got = host_peak > 1000;
         host_peak = 0;
+    } else if (!strcmp(what, "few")) {      /* (the film's: a handful of networks, not 48) */
+        crowd(6u, 0);
+        *got = (int)n_nets;
     } else if (!strcmp(what, "crowd")) {
         host_queued = 0;
         crowd(60u, 0);
