@@ -15,6 +15,8 @@
 #define PING_MS 1000u                    /* a network pings once in this time at most (a round of the channels: 2 s) */
 #define BT_PING_MS 3000u                 /* a Bluetooth device says itself many times a second */
 #define TRACK_MS 90u                     /* the tracked one at nearly every beacon heard (they come each 100 ms) */
+#define HOLD_MS 5000u                    /* a list stands still this long after KNOB 1 turned */
+#define CALM 96                          /* 6 dB, in 1/16: a place up only for who is clearly stronger */
 #define ROWS 5
 
 static void wc_scan_clear(void);         /* device/wifi_own.c: its table holds 12, so it is emptied every frame here */
@@ -51,7 +53,8 @@ static struct {
     uint32_t btn, sorted, drawn;
     int32_t sel, top, hsel, htop, ssel, tsel, dsel;  /* the lists', the main, system, tests and device page's */
     uint32_t turn_t;                     /* the main page: since when the radio is on this one */
-    uint8_t quiet;
+    uint8_t quiet, held;                 /* held: KNOB 1 chose in this list, at hold_t */
+    uint32_t hold_t;
     uint8_t view, classic;               /* V_*; the classic search has the radio */
     uint8_t bt, bt_on, bt_asked;         /* the Bluetooth list; its scan runs; Bluetooth switched on for it */
     uint8_t track_ch;                    /* its channel: the scan stays there, so it pings at every beacon */
@@ -178,7 +181,7 @@ static struct net *net_hear(const struct plat_wifi_ap *a, uint32_t now)   /* 0: 
     for (i = 0; i < n_nets; i++)
         if (!memcmp(nets[i].ap.bssid, a->bssid, 6)) {
             nets[i].ap = *a;
-            nets[i].dbm16 = (int16_t)(nets[i].dbm16 + (a->rssi * 16 - nets[i].dbm16) / 2);
+            nets[i].dbm16 = (int16_t)(nets[i].dbm16 + (a->rssi * 16 - nets[i].dbm16) / (ui.bt && !ui.track ? 4 : 2));   /* (Bluetooth jumps about) */
             nets[i].heard = now;
             net_ping(&nets[i], 0, now);
             return &nets[i];
@@ -207,20 +210,22 @@ static void nets_sort(uint32_t now)      /* once a second: drop the gone ones, s
 {
     uint8_t cur[6] = {0};
     uint32_t i, j;
-    int had = ui.sel > 0 && ui.sel < (int32_t)n_nets;   /* (on the top row it stays on the strongest) */
+    int had = (ui.sel > 0 || ui.held) && ui.sel < (int32_t)n_nets;   /* (until the knob turns it stays on the strongest) */
     if (ui.track) {
         memcpy(cur, ui.track_id, 6);
         had = 1;
     } else if (had)
         memcpy(cur, nets[ui.sel].ap.bssid, 6);
-    for (i = 0; i < n_nets;)
-        if (now - nets[i].heard > GONE_MS)
-            nets[i] = nets[--n_nets];
-        else
-            i++;
+    for (i = j = 0; i < n_nets; i++)     /* (the order of the others stays) */
+        if (now - nets[i].heard <= GONE_MS) {
+            if (i != j)
+                nets[j] = nets[i];
+            j++;
+        }
+    n_nets = j;
     for (i = 1; i < n_nets; i++) {
         struct net x = nets[i];
-        for (j = i; j > 0u && (front(&nets[j - 1u]) == front(&x) ? nets[j - 1u].dbm16 < x.dbm16 : front(&x)); j--)
+        for (j = i; j > 0u && (front(&nets[j - 1u]) == front(&x) ? nets[j - 1u].dbm16 + CALM <= x.dbm16 : front(&x)); j--)
             nets[j] = nets[j - 1u];
         nets[j] = x;
     }
@@ -457,7 +462,7 @@ static void classic_scan(int on)         /* again and again: each round takes te
 static void bt_view(uint32_t v)          /* another list */
 {
     ui.view = (uint8_t)v;
-    ui.sel = ui.top = 0;
+    ui.sel = ui.top = ui.held = 0;
     ui.track = 0;
     ui.sorted = 0;
     if (ui.classic && v != V_CLASSIC) {
@@ -490,7 +495,7 @@ static void page_go(uint32_t page)
     if (page == P_WIFI || page == P_BT || page == P_HOME || page == P_CHAN) {
         radio_bt(page == P_BT);
         if (ui.page == P_HOME)
-            ui.sel = ui.top = 0;
+            ui.sel = ui.top = ui.held = 0;
     }
     if (ui.page != page)
         tl_page(page);
@@ -989,6 +994,10 @@ static void list_input(uint32_t btn, uint32_t down, int32_t e)
         ui.track = 1;
     } else if (!(btn >> B_REC & 1u))
         ui.track = 0;
+    if (e) {
+        ui.held = 1;
+        ui.hold_t = plat_ms();
+    }
     if (!ui.track)
         ui.sel = clamp(ui.sel + e, 0, shown() ? (int32_t)shown() - 1 : 0);
     if ((down >> B_SEQ & 1u) && some && ui.view != V_ASK) {
@@ -1167,6 +1176,8 @@ void app_frame(void)
     if (scan || ui.bt) {
         if (scan)
             wc_scan_clear();             /* (app_wifi_beacon keeps the list; a join fills its own) */
+        if (ui.held && now - ui.hold_t < HOLD_MS && (ui.page == P_WIFI || ui.page == P_BT))
+            ui.sorted = now;             /* (no row moves under the knob) */
         if (now - ui.sorted >= 1000u) {
             ui.sorted = now;
 #ifdef PLAT_WEB
