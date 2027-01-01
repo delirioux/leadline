@@ -72,7 +72,8 @@ The main page now begins with the verdict, such as "All good", or what is wrong 
   and takes none), a login page (it fetches connectivitycheck.gstatic.com/generate_204, as Android does) and a second router. **Radio** is
   the link itself: how many packets had to be sent again or never arrived, so whether it is the signal or the noise. **DNS** asks this network's server, 1.1.1.1 and 8.8.8.8 five new
   names each. **Route** is the way to 1.1.1.1, hop by hop
-- **Report**: all of it as text in a QR code, for a phone to read. It has the network's name and addresses in it, so mind who you show it to
+- **Report**: all of it as text in a QR code, for a phone to read. **The QR code itself contains the data of the report**:
+  there is no link behind it and nothing is put online. It has the network's name and addresses in it, so mind who you show it to
 - **Addresses**: yours, the router's, the DNS server's and the one outside
 - **Bluetooth**: as above; the measuring waits meanwhile
 - **Disconnect**
