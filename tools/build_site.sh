@@ -8,7 +8,11 @@ D="$(cd "$1" && pwd)"; BRANCH="$2"; OUT="$3"
 V="$(sed -n 's/^# version: *//p' "$D/app/fm1.toml")"
 [ -n "$V" ] || { echo "no '# version:' line in $D/app/fm1.toml"; exit 1; }
 if [ -z "$BUILT" ]; then                  # BUILT=1: this checkout is built already, only its site is made
-"$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig
+N=1                                       # (a download can fail for a moment: three tries)
+until "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig; do
+    [ $N -lt 3 ] || exit 1
+    N=$((N + 1)); echo "the toolchain's download failed, try $N"; sleep 20
+done
 python3 "$D/base/tools/build.py" "$D/app" --host
 for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
 for T in arp names raw qr; do

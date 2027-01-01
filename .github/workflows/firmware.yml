@@ -23,22 +23,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: main
           submodules: recursive
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: dev
           path: dev
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Python packages
         run: pip install Pillow fonttools
-      - uses: actions/cache@v4                # the toolchain's downloads (setup_toolchain.sh checks them again)
+      - uses: actions/cache@v6                # the toolchain's downloads (setup_toolchain.sh checks them again)
         with:
           path: |
             main/base/.toolchain/downloads
@@ -54,14 +54,14 @@ jobs:
             dev/tools/build_site.sh dev dev "$PWD/_dev"
           fi
           mv _dev _site/dev
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: leadline-firmware
           path: |
             main/app/build/leadline-*.fwsc
             dev/app/build/leadline-*.fwsc
           if-no-files-found: ignore
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -79,4 +79,4 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
