@@ -20,7 +20,7 @@ static struct {
 static struct {
     uint32_t t, ext, mask, dns;
     uint16_t id;
-    uint8_t on, turn, sel;
+    uint8_t on, turn, sel, from_list;
 } lan;
 struct qs { uint32_t n, lost, last, best, mean, worst, jitter; };   /* n: answers; ms; last Q_LOST, Q_NONE */
 

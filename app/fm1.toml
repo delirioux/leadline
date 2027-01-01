@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Leadline's build settings (base/tools/build.py)
-# version: 0.6
+# version: 0.7
 name = "LEADLINE"
 id_prefix = "FM-1_47532354"    # 47 + LEADLI on a phone keypad; fm1-base adds the version (XXYYZZ)
 usb_manufacturer = "delirioux"
@@ -22,4 +22,5 @@ tags = ["utility"]
 install = "https://delirioux.github.io/leadline/install/"
 site = "https://delirioux.github.io/leadline/"
 screenshot = "docs/screen-scan.png"
-font_full = ["M"]             # the big letters with lower case
+font_full = ["M", "L"]        # the big letters with lower case
+backlight = true              # the brightness setting

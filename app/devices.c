@@ -17,7 +17,7 @@ static struct dev {
 static struct {
     uint32_t n, lo, size, at, t, name_t;
     uint16_t id;
-    uint8_t round, running, part, step;  /* part: a bigger network than is asked; step: the questions to all */
+    uint8_t round, running, part, step, again;  /* part: a bigger network than is asked; step: the questions to all */
     int32_t sel, top;
 } dv;
 
@@ -224,6 +224,12 @@ static void dev_poll(void)               /* every pass while the page is open */
                 dv.running = 0;
         }
     } 
+    if (!dv.running && now - dv.t >= 30000u) {   /* and again every half minute: who came since */
+        dv.at = 0;
+        dv.round = D_ROUNDS - 1u;
+        dv.running = dv.again = 1;
+        dv.t = now;
+    }
     if (now - dv.name_t >= D_NAME_MS) {
         dv.name_t = now;
         dev_ask_name();
@@ -232,8 +238,6 @@ static void dev_poll(void)               /* every pass while the page is open */
 static void dev_input(uint32_t down, int32_t e)
 {
     dv.sel = clamp(dv.sel + e, 0, dv.n ? (int32_t)dv.n - 1 : 0);
-    if (down >> B_PLAY & 1u)
-        dev_scan();
     if ((down >> B_SEQ & 1u) && dv.n) {
         const struct dev *d = &dev[dv.sel];
         if (host[H_DEV].ip != d->ip) {
@@ -242,59 +246,40 @@ static void dev_input(uint32_t down, int32_t e)
             dev_measure(d);
         }
         lan.sel = H_DEV;
+        lan.from_list = 1;               /* (HOME goes back to the list) */
         page_go(P_QUAL);
     }
 }
 static const char *dev_called(const struct dev *d) { return d->know ? d->name : "unnamed"; }
 static void page_devices(void)
 {
-    char t[40], s[NAME_MAX + 1u], *p;
-    int32_t i, k;
-    if (dv.sel < dv.top)
-        dv.top = dv.sel;
-    if (dv.sel >= dv.top + ROWS)
-        dv.top = dv.sel - ROWS + 1;
-    p = put_int(t, (int32_t)dv.n);
-    p = put(p, dv.n == 1u ? " device" : " devices");
-    if (dv.running)
+    char t[40], a[24], b[40], c[8], *p;
+    int32_t i, y = TOP_H, n = (int32_t)dv.n;
+    dv.sel = clamp(dv.sel, 0, n ? n - 1 : 0);
+    dv.top = window_top(dv.top, dv.sel, n, ROWS);
+    p = put(put_int(t, n), n == 1 ? " device" : " devices");
+    if (dv.running && !dv.again)
         put(put_int(put(p, "  "), (int32_t)((dv.round * dv.size + dv.at) * 100u / (D_ROUNDS * (dv.size ? dv.size : 1u)))), "%");
     else if (dv.part)
         put(p, " (part)");
-    head("devices", t, C_TEAL);
-    for (i = 0; i < ROWS && dv.top + i < (int32_t)dv.n; i++) {
-        const struct dev *d = &dev[dv.top + i];
-        int32_t y = TOP_H + i * ROW_H, w;
-        if (dv.top + i == dv.sel)
-            cv_rect(0, y, 240, ROW_H - 2, C_LINE);
-        t[0] = '.';
-        put_int(t + 1, (int32_t)(d->ip & 255u));
-        big_right(234, y + 4, t, C_TEAL);
-        w = 222 - text_w(&FONT_M, t);
-        p = (char *)dev_called(d);
-        ssid_text(s, (const uint8_t *)p, text_len(p));
-        for (k = text_len(s); k > 1 && text_w(&FONT_M, s) > w;)
-            put(s + --k - 1, "..");
-        cv_text(6, y + 4, &FONT_M, s, d->know > N_MAKER ? C_WHITE : C_LAB);
+    head("Devices", t, T_GOOD);
+    for (i = dv.top; i < n && i < dv.top + ROWS; i++) {
+        const struct dev *d = &dev[i];
+        const char *name = dev_called(d), *m = d->has_mac ? oui_name(d->mac) : 0;
+        struct row r = {t, c, a, b, d->know > N_MAKER ? T_TEXT : T_LAB, T_GOOD, -1};
+        ssid_text(t, (const uint8_t *)name, text_len(name));
+        c[0] = '.';
+        put_int(c + 1, (int32_t)(d->ip & 255u));
+        put_ip(a, d->ip);
+        b[0] = 0;
+        if (d->know > N_MAKER && m)
+            put(b, m);
+        else if (d->has_mac)
+            put_mac(b, d->mac);
+        y = row_draw(y, i == dv.sel, &r);
     }
-    cv_rect(0, TOP_H + ROWS * ROW_H, 240, 1, C_LINE);
-    if (dv.n) {
-        static const char HEX[] = "0123456789ABCDEF";
-        const struct dev *d = &dev[dv.sel];
-        const char *m = d->has_mac ? oui_name(d->mac) : 0;
-        put_ip(t, d->ip);
-        cv_text(6, 206, &FONT_B, t, C_WHITE);
-        text_right(234, 206, "SEQ measures", C_LAB);
-        for (i = 0, p = t; i < 6 && d->has_mac; i++) {
-            *p++ = HEX[d->mac[i] >> 4];
-            *p++ = HEX[d->mac[i] & 15u];
-            *p++ = ':';
-        }
-        if (d->has_mac) {
-            p[-1] = 0;
-            cv_text(6, 222, &FONT_B, t, C_LAB);
-            if (m)
-                text_right(234, 222, m, C_LAB);
-        }
-    } else
-        cv_text(6, 214, &FONT_B, dv.running ? "looking ..." : "PLAY looks again", C_LAB);
+    more(dv.top, n, ROWS, TOP_H);
+    if (!n)
+        cv_text(8, 100, &FONT_M, "Looking ...", T_LAB);
+    foot(n ? "measure" : 0, "HOME: back");
 }

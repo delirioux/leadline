@@ -4,49 +4,64 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network works there too. The devices page has only run in the simulator.
+**Pre-alpha, under development.** The Wi-Fi list works on an FM-1; joining a network works there too. The newer pages have only run in the simulator.
 
-![The Wi-Fi list, with made-up networks](docs/screen-scan.png) ![The Bluetooth list, with made-up devices](docs/screen-bluetooth.png)
+![The start](docs/screen-start.png) ![Wi-Fi](docs/screen-scan.png) ![Joined](docs/screen-home.png) ![Quality](docs/screen-compare.png)
+
+(All screens here have made-up networks and devices.)
 
 A leadline is the weighted line sailors used to sound the depth of the water. This one sounds the air.
 
-## What it does so far
+## Three things to know
 
-- Lists the access points heard, strongest first, with the signal in dBm
-- SELECT picks a row: its address, channel and security (open, WPA2 or other) show at the bottom
-- PLAY freezes the list, PLAY again goes on
-- Each access point gives a sonar ping when it is heard: the stronger, the higher and louder
-- REC held: only the picked one pings; OCT- turns the sound off and on; MASTER is the volume
-- HOME goes on to the Bluetooth page: the devices around, by name where they give one, else by maker or kind
-- SEQ joins the picked network (WPA2), see below
-- 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
+- **KNOB 1** chooses (SELECT does the same, for the left hand)
+- **SEQ** is OK; the foot of the screen says what it does there
+- **HOME** goes back
 
-## Joining a network
+Only the buttons that do something are lit. OCT- turns the sound off and on, MASTER is the volume.
 
-![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The devices](docs/screen-devices.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
+## Not connected
 
-The password: OCT- is small letters, OCT+ capitals, and K4 goes on to digits and signs; K1 goes along them and K2 up and down. SEQ adds the
-character, REC wipes one, K3 moves the cursor, FX hides the text, PLAY joins, HOME gives up.
+The main page counts the **Wi-Fi** networks and **Bluetooth** devices around, in turn: there is one radio.
 
-Joined, HOME goes round Wi-Fi, Bluetooth and four more pages:
+- **Wi-Fi**: strongest first, in dBm, with security and channel. SEQ connects. 2.4 GHz only, hidden networks are not shown
+- **Bluetooth**: the Low Energy devices that announce themselves and can be connected to, by name where they give one, else by maker or
+  kind. SEQ follows one by ear. The signal is relative, 0 to 100, not dBm. Leadline never connects or pairs. A phone changes its address
+  now and then, so it can show up twice, and mostly without a name
 
-- **network**: the address, gateway and DNS server, and the address outside; SEQ leaves the network
-- **devices**: what is on the network, by address. Each one is asked by ARP, three rounds, while the page is open; the name comes from
-  the router, mDNS, NetBIOS or SSDP, else it is the maker of the MAC address. SEQ measures the picked device, PLAY looks again
-- **quality**: one host's last 60 seconds, its time, jitter and loss; SELECT changes between the gateway, 1.1.1.1, 8.8.8.8 and the device picked
-- **compare**: the three together, and what they say about where a problem is
+Each network and device pings as it is heard: the stronger, the higher and louder. REC held follows the picked one only.
 
-Each is asked once a second: the gateway with ARP, the other two with a DNS question, so a network that blocks DNS to the outside
-shows them as not answering. The times have the FM-1's own few milliseconds in them. On the Bluetooth page the measuring waits.
+## Connecting
 
-The password and the network are kept in memory only: switched off, the FM-1 has forgotten them. Only join and scan networks you may use: a sweep
-can show up in a network's monitoring.
+![The password](docs/screen-password.png)
 
-## About the Bluetooth page
+KNOB 1 goes along the characters and KNOB 2 up and down. OCT- is small letters, OCT+ capitals, KNOB 4 goes on to digits and signs. SEQ adds
+the character, REC wipes one, KNOB 3 moves the cursor, FX hides the text, PLAY connects. WPA2 networks only.
 
-It shows Bluetooth Low Energy devices that announce themselves and can be connected to; beacons that only broadcast and
-classic Bluetooth are left out. It never connects or pairs. The signal is relative, 0 to 100, not dBm. A phone changes its
-address now and then, so it can show up twice, and mostly without a name.
+The network and its password are kept in memory only: switched off, the FM-1 has forgotten them. Only connect to and scan networks you
+may use: a sweep can show up in a network's monitoring.
+
+## Connected
+
+![Devices](docs/screen-devices.png) ![Addresses](docs/screen-network.png) ![One host](docs/screen-quality.png)
+
+The main page now begins with the verdict, such as "All good", or what is wrong and where to look.
+
+- **Quality**: the gateway, 1.1.1.1 and 8.8.8.8 over the last minute, and with KNOB 1 each on its own: time, jitter and loss. Each is asked
+  once a second, the gateway with ARP, the other two with a DNS question, so a network that blocks DNS to the outside shows them as not
+  answering. The times have the FM-1's own few milliseconds in them
+- **Devices**: what is on the network, by address. The name comes from the router, mDNS, NetBIOS or SSDP, else it is the maker of the MAC
+  address. SEQ measures the picked one
+- **Addresses**: yours, the router's, the DNS server's and the one outside
+- **Bluetooth**: as above; the measuring waits meanwhile
+- **Disconnect**
+
+## System
+
+![System](docs/screen-system.png)
+
+The theme, the sound and the brightness, kept when the FM-1 goes off. Themes: Leadline, Colour-blind (blue and orange), Black and white,
+Daylight and Night. Whatever the theme, a warning also has a "!".
 
 ## Install
 
@@ -72,8 +87,6 @@ Leadline is for looking at networks and stays that: no synth, no radio player.
 
 - A channel view that shows where it is crowded
 - Faster tracking of one access point, by staying on its channel
-
-Until you join a network it only listens.
 
 ## Credits
 

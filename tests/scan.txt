@@ -3,6 +3,11 @@ wait 1500
 wifi_air rssi -50
 wifi_net HARBOUR secret123 6
 wait 5000
+expect page 0
+expect wifi_count 1
+tap SEQ
+wait 4000
+expect page 1
 expect nets 1
 expect top_dbm -50
 expect sounding 1
@@ -15,18 +20,12 @@ expect sounding 1
 wifi_air rssi -70
 wait 20000
 expect top_dbm -70
-tap PLAY
-wait 200
-expect frozen 1
 wifi_net off
 wait 40000
-expect nets 1
-tap PLAY
-wait 3000
 expect nets 0
 expect crowd 48
 wait 1500
-turn SELECT 1
+turn K1 1
 wait 300
 expect sel 1
 shot screen-scan.png
@@ -36,15 +35,52 @@ wait 2000
 expect crowd 48
 expect queued 1
 release REC
-# HOME: the Bluetooth list (the simulator has one device, "BLE MIDI"), then made-up ones, and back
+# the main page counts both in turn; Bluetooth's own page (the simulator has one device, "BLE MIDI"), follow one, and back
 tap HOME
+wait 300
+expect page 0
+wait 11000
+expect bt_count 1
+shot screen-start.png
+turn SELECT 1
+wait 100
+tap SEQ
 wait 5000
+expect page 2
 expect nets 1
 expect named 1
 expect bt_crowd 9
 expect named 4
 wait 1200
+turn K1 2
+wait 300
 shot screen-bluetooth.png
+tap SEQ
+wait 300
+expect following 1
+tap SEQ
+wait 300
+expect following 0
 tap HOME
-wait 500
-expect nets 48
+wait 300
+turn K1 1
+wait 100
+tap SEQ
+wait 300
+# the system page: the theme and the sound, kept over a restart
+expect page 8
+shot screen-system.png
+tap SEQ
+wait 300
+expect theme 1
+turn K1 1
+wait 100
+tap SEQ
+wait 300
+expect muted 1
+tap HOME
+wait 300
+reboot
+wait 1500
+expect theme 1
+expect muted 1

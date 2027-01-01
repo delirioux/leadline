@@ -2,9 +2,6 @@
  * Copyright (C) 2027 delirioux */
 /* The pages around a joined network: the password, the addresses, the quality of one host, the three compared.
  * Each draws the whole screen; page_draw runs it once a band, the canvas holding half of it. */
-#define C_YEL RGB(242, 209, 107)
-#define C_VIO RGB(181, 140, 255)
-
 /* ---- the password */
 #define CH_COLS 7
 static const char *const CHARS[] = {     /* K4 changes the set; seven a row, so they are big */
@@ -98,38 +95,20 @@ static void entry_input(uint32_t down, const int32_t *e)
     if ((down >> B_PLAY & 1u) && entry_ready())
         entry_join();
 }
-static void ssid_text(char t[33], const uint8_t *s, int32_t n)   /* as the screen's font has it */
-{
-    int32_t v, k = 0;
-    for (v = 0; v < n && v < 32; v++) {
-        if (s[v] >= 0x80u && s[v] < 0xC0u) {   /* the rest of a UTF-8 character: one sign for it all, a quote as itself */
-            if (s[v] == 0x99u && k > 0 && v > 0 && s[v - 1] == 0x80u)
-                t[k - 1] = '\'';
-        } else
-            t[k++] = s[v] >= 32u && s[v] < 127u ? (char)s[v] : '?';
-    }
-    t[k] = 0;
-}
-static void head(const char *a, const char *b, uint16_t c)
-{
-    cv_text(6, 3, &FONT_B, a, c);
-    text_right(234, 3, b, C_LAB);
-    cv_rect(0, 21, 240, 1, C_LINE);
-}
 static void page_entry(void)
 {
     static const char *const STEP[] = {"", "", "", "looking for it", "making the key", "knocking", "knocking", "shaking hands",
                                        "asking for an address", "", "asking for an address", ""};
-    const char *set = CHARS[ent.set];
+    const char *chars = CHARS[ent.set];
     char t[68], *p;
     int32_t i, x, y, w;
     ssid_text(t, ent.ap.ssid, ent.ap.ssid_len);
-    cv_text(6, 3, &FONT_B, t, C_LAB);
+    cv_text(6, 3, &FONT_B, t, T_LAB);
     p = put_int(t, ent.n);
     put(p, ent.n < 8 ? " of 8" : " ");
-    cv_rect(190, 0, 50, 21, C_BLACK);
-    text_right(234, 3, t, ent.n >= 8 ? C_TEAL : C_ORANGE);
-    cv_rect(0, 22, 240, 32, C_LINE);
+    cv_rect(190, 0, 50, 21, T_BACK);
+    text_right(234, 3, t, ent.n >= 8 ? T_GOOD : T_WARN);
+    cv_rect(0, 22, 240, 32, T_SEL);
     for (i = 0; i < ent.n; i++)
         t[i] = ent.hide ? '*' : ent.text[i] == ' ' ? '_' : ent.text[i];
     t[ent.n] = 0;
@@ -140,29 +119,29 @@ static void page_entry(void)
         t[ent.cur] = c;
     }
     x = w > 210 ? 216 - w : 6;
-    cv_text(x, 26, &FONT_M, t, C_WHITE);
-    cv_rect(x + w, 25, 2, 26, C_TEAL);
-    for (i = 0; set[i]; i++) {
+    cv_text(x, 26, &FONT_M, t, T_TEXT);
+    cv_rect(x + w, 25, 2, 26, T_GOOD);
+    for (i = 0; chars[i]; i++) {
         int on = i == ent.at;
-        char c[2] = {set[i], 0};
+        char c[2] = {chars[i], 0};
         x = 1 + i % CH_COLS * 34;
         y = 57 + i / CH_COLS * 32;
         if (on)
-            cv_rect(x, y, 34, 31, C_TEAL);
+            cv_rect(x, y, 34, 31, T_GOOD);
         if (c[0] == ' ')                 /* the space: a tray */
-            cv_rect(x + 8, y + 20, 18, 3, on ? C_BLACK : C_WHITE);
+            cv_rect(x + 8, y + 20, 18, 3, on ? TH.on : T_TEXT);
         else
-            cv_text(x + 17 - text_w(&FONT_M, c) / 2, y + 3, &FONT_M, c, on ? C_BLACK : C_WHITE);
+            cv_text(x + 17 - text_w(&FONT_M, c) / 2, y + 3, &FONT_M, c, on ? TH.on : T_TEXT);
     }
-    cv_rect(0, 218, 240, 1, C_LINE);
+    cv_rect(0, 218, 240, 1, T_LINE);
     if (ent.joining)
-        cv_text(6, 221, &FONT_B, plat_wifi_why()[0] ? plat_wifi_why() : STEP[plat_wifi_step() % 12], C_TEAL);
+        cv_text(6, 221, &FONT_B, plat_wifi_why()[0] ? plat_wifi_why() : STEP[plat_wifi_step() % 12], T_GOOD);
     else if (ent.msg && ent.msg[0])
-        cv_text(6, 221, &FONT_B, ent.msg, C_ORANGE);
+        cv_text(6, 221, &FONT_B, ent.msg, T_WARN);
     else {
         for (i = 0, x = 6; i < CH_SETS; i++)   /* K4's sets */
-            x = cv_text(x, 221, &FONT_B, SET_NAME[i], i == ent.set ? C_TEAL : C_GRAY) + 12;
-        text_right(234, 221, entry_ready() ? "PLAY joins" : "SEQ adds", entry_ready() ? C_TEAL : C_LAB);
+            x = cv_text(x, 221, &FONT_B, SET_NAME[i], i == ent.set ? T_GOOD : T_DIM) + 12;
+        text_right(234, 221, entry_ready() ? "PLAY joins" : "SEQ adds", entry_ready() ? T_GOOD : T_LAB);
     }
 }
 
@@ -179,17 +158,17 @@ static char *put_ip(char *d, uint32_t ip)
 }
 static void page_net(void)
 {
-    const char *const L[] = {"ip", "gw", "dns", "wan"};
+    const char *const L[] = {"you", "router", "dns", "outside"};
     const uint32_t A[] = {my_addr(), host[H_GW].ip, lan.dns, lan.ext};
     char t[40], *p;
     uint32_t i, m;
     put(put_int(t, plat_wifi_rssi()), " dBm");
-    head("network", t, C_TEAL);
+    head("Addresses", t, T_GOOD);
     ssid_text(t, ent.ap.ssid, ent.ap.ssid_len);
-    cv_text(6, 30, &FONT_M, t, C_WHITE);
+    cv_text(6, 30, &FONT_M, t, T_TEXT);
     for (i = 0; i < 4u; i++) {
-        const int32_t y = 68 + (int32_t)i * 36;
-        cv_text(6, y + 5, &FONT_B, L[i], C_LAB);
+        const int32_t y = 66 + (int32_t)i * 37;
+        cv_text(6, y + 5, &FONT_B, L[i], T_LAB);
         p = A[i] ? put_ip(t, A[i]) : put(t, i == 3u ? "not known" : "none");
         if (!i) {
             for (m = 0; m < 32u && lan.mask << m & 0x80000000u; m++)
@@ -197,11 +176,9 @@ static void page_net(void)
             p = put(p, "/");
             put_int(p, (int32_t)m);
         }
-        big_right(234, y, t, A[i] ? i == 3u ? C_TEAL : C_WHITE : C_GRAY);
+        big_right(234, y, t, A[i] ? i == 3u ? T_GOOD : T_TEXT : T_DIM);
     }
-    cv_rect(0, 216, 240, 1, C_LINE);
-    cv_text(6, 220, &FONT_B, "HOME devices", C_LAB);
-    text_right(234, 220, "SEQ leaves", C_LAB);
+    foot(0, "HOME: back");
 }
 
 /* ---- the quality */
@@ -234,13 +211,13 @@ static void q_line(uint32_t h, int32_t y, int32_t hh, uint32_t top, uint16_t c)
 static void q_grid(int32_t y, int32_t hh, uint32_t top)
 {
     char t[12];
-    cv_rect(6, y, 228, 1, C_LINE);
-    cv_rect(6, y + hh / 2, 228, 1, C_LINE);
-    cv_rect(6, y + hh, 228, 1, C_LINE);
+    cv_rect(6, y, 228, 1, T_LINE);
+    cv_rect(6, y + hh / 2, 228, 1, T_LINE);
+    cv_rect(6, y + hh, 228, 1, T_LINE);
     put_int(t, (int32_t)top);
-    text_right(234, y + 1, t, C_GRAY);
+    text_right(234, y + 1, t, T_DIM);
 }
-static uint16_t grade_c(int g) { return g == Q_OK ? C_TEAL : g == Q_WAIT ? C_DIM : C_ORANGE; }
+static uint16_t grade_c(int g) { return g == Q_OK ? T_GOOD : g == Q_WAIT ? T_DIM : T_WARN; }
 static void page_quality(void)
 {
     static const char *const L[] = {"best", "mean", "worst", "lost"};
@@ -253,46 +230,46 @@ static void page_quality(void)
     top = q_scale(s.worst);
     if (h == H_DEV) {                    /* the device's address: its tab has the end of it */
         put_ip(t, host[h].ip);
-        head("quality", t, C_TEAL);
+        head("Quality", t, T_GOOD);
     } else
-        head("quality", "last 60 s", C_TEAL);
+        head("Quality", "last 60 s", T_GOOD);
     if (s.last < Q_LOST)
         put_int(t, (int32_t)s.last);
     else
         put(t, "--");
-    cv_text(6, 34, &FONT_L, t, s.last == Q_LOST ? C_ORANGE : C_WHITE);
-    cv_text(12 + text_w(&FONT_L, t), 46, &FONT_B, "ms", C_LAB);
+    cv_text(6, 34, &FONT_L, t, s.last == Q_LOST ? T_WARN : T_TEXT);
+    cv_text(12 + text_w(&FONT_L, t), 46, &FONT_B, "ms", T_LAB);
     p = put(t, "jitter ");
     put(put_int(p, (int32_t)s.jitter), " ms");
-    big_right(234, 25, t, s.jitter > 20u ? C_ORANGE : C_LAB);
+    big_right(234, 25, t, s.jitter > 20u ? T_WARN : T_LAB);
     p = put(t, "loss ");
     put(put_int(p, (int32_t)q_loss(&s)), " %");
-    big_right(234, 51, t, s.lost >= 2u ? C_ORANGE : C_LAB);
+    big_right(234, 51, t, s.lost >= 2u ? T_WARN : T_LAB);
     for (i = 0; i < Q_N; i++) {          /* a bar an answer, a full one where none came */
         uint32_t a = q_at(h, i);
         x = 5 + (int32_t)i * 228 / (int32_t)(Q_N - 1u);
         if (a == Q_LOST)
-            cv_rect(x, y, 3, hh, C_ORANGE);
+            cv_rect(x, y, 3, hh, T_WARN);
         else if (a != Q_NONE) {
             int32_t b = (int32_t)((a > top * 10u ? top * 10u : a) * (uint32_t)hh / (top * 10u));
-            cv_rect(x, y + hh - b, 2, b, a > s.mean * 20u + 100u ? RGB(110, 60, 30) : RGB(28, 74, 70));
+            cv_rect(x, y + hh - b, 2, b, a > s.mean * 20u + 100u ? TH.barw : TH.barg);
         }
     }
     q_grid(y, hh, top);
-    q_line(h, y, hh, top, C_TEAL);
+    q_line(h, y, hh, top, T_GOOD);
     v[0] = s.best;
     v[1] = s.mean;
     v[2] = s.worst;
     v[3] = s.lost;
     for (i = 0; i < 4u; i++) {
-        cv_text(6 + (int32_t)i * 60, 149, &FONT_B, L[i], C_LAB);
+        cv_text(6 + (int32_t)i * 60, 149, &FONT_B, L[i], T_LAB);
         if (s.n || i == 3u)
             put_int(t, (int32_t)v[i]);
         else
             put(t, "-");
-        cv_text(6 + (int32_t)i * 60, 168, &FONT_M, t, C_WHITE);
+        cv_text(6 + (int32_t)i * 60, 168, &FONT_M, t, T_TEXT);
     }
-    cv_rect(0, 203, 240, 1, C_LINE);
+    cv_rect(0, 203, 240, 1, T_LINE);
     tabs = host[H_DEV].ip ? HOSTS : H_CMP;
     for (i = 0; i < tabs; i++) {
         int32_t w = 240 / (int32_t)tabs;
@@ -305,55 +282,59 @@ static void page_quality(void)
             n = "gw";
         x = (int32_t)i * w;
         if (i == h)
-            cv_rect(x, 204, w, 36, C_LINE);
-        cv_rect(x + 4, 218, 7, 8, grade_c(q_grade(i)));
-        cv_text(x + 14, 214, &FONT_B, n, i == h ? C_WHITE : C_LAB);
+            cv_rect(x, 204, w, 36, T_SEL);
+        if (q_grade(i) >= Q_POOR)
+            cv_text(x + 5, 214, &FONT_B, "!", T_WARN);
+        else
+            cv_rect(x + 4, 218, 7, 8, grade_c(q_grade(i)));
+        cv_text(x + 14, 214, &FONT_B, n, i == h ? T_TEXT : T_LAB);
     }
 }
 static void page_compare(void)
 {
-    const uint16_t C[H_CMP] = {C_TEAL, C_YEL, C_VIO};
+    const uint16_t C[H_CMP] = {T_GOOD, TH.two, TH.three};
     const int32_t y = 27, hh = 60;
     struct qs s[H_CMP];
     uint32_t h, worst = 0;
     const char *a, *b;
-    char t[16];
+    char t[40];
     int warn;
     for (h = 0; h < H_CMP; h++) {
         q_stats(h, &s[h]);
         worst = s[h].worst > worst ? s[h].worst : worst;
     }
-    head("compare", "last 60 s", C_TEAL);
+    head("Quality", "last 60 s", T_GOOD);
     worst = q_scale(worst);
     q_grid(y, hh, worst);
     for (h = H_CMP; h-- > 0u;)
         q_line(h, y, hh, worst, C[h]);
-    text_right(136, 90, "ms", C_LAB);
-    text_right(190, 90, "jitter", C_LAB);
-    text_right(234, 90, "loss", C_LAB);
+    text_right(136, 90, "ms", T_LAB);
+    text_right(190, 90, "jitter", T_LAB);
+    text_right(234, 90, "loss", T_LAB);
     for (h = 0; h < H_CMP; h++) {
         int32_t yy = 106 + (int32_t)h * 26;
         cv_rect(4, yy + 8, 9, 9, C[h]);
-        cv_text(18, yy, &FONT_M, HOST_NAME[h], C_WHITE);
+        cv_text(18, yy, &FONT_M, HOST_NAME[h], T_TEXT);
         if (s[h].n) {
             put_int(t, (int32_t)s[h].mean);
-            big_right(138, yy, t, C_WHITE);
+            big_right(138, yy, t, T_TEXT);
             put_int(t, (int32_t)s[h].jitter);
-            big_right(188, yy, t, s[h].jitter > 20u ? C_ORANGE : C_LAB);
+            big_right(188, yy, t, s[h].jitter > 20u ? T_WARN : T_LAB);
         }
         put(put_int(t, (int32_t)q_loss(&s[h])), "%");
-        big_right(236, yy, t, s[h].lost >= 2u ? C_ORANGE : C_LAB);
+        big_right(236, yy, t, s[h].lost >= 2u ? T_WARN : T_LAB);
     }
-    cv_rect(0, 187, 240, 1, C_LINE);
+    cv_rect(0, 187, 240, 1, T_LINE);
     warn = q_verdict(&a, &b);
-    cv_text(6, 190, &FONT_M, a, warn ? C_WHITE : q_grade(H_GW) == Q_WAIT ? C_LAB : C_TEAL);
-    cv_text(6, 219, &FONT_B, b, C_LAB);
+    put(put(t, warn ? "! " : ""), a);
+    cv_text(6, 190, &FONT_M, t, warn ? T_WARN : q_grade(H_GW) == Q_WAIT ? T_LAB : T_GOOD);
+    cv_text(6, 219, &FONT_B, b, T_LAB);
 }
 static void page_draw(void (*fn)(void))
 {
     int32_t y;
     for (y = 0; y < 240; y += 120) {
-        cv_begin(240, 120, C_BLACK);
+        cv_begin(240, 120, T_BACK);
         cv_oy = -y;
         fn();
         cv_oy = 0;

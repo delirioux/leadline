@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2027 delirioux */
-/* Leadline: the access points heard, strongest first, with channel, security and signal, and a sonar ping for each as
- * it is heard: the stronger, the higher and louder. SEQ joins the picked network (pages.c, lan.c): its addresses and
- * the quality of the way to the gateway and outside. Nothing is saved: the FM-1 forgets it all when it goes off.
- * HOME changes to the Bluetooth devices that make themselves known (BLE), by name where they give one, and back.
- * SELECT picks a row, PLAY freezes the list, REC held pings the picked one only, OCT- turns the sound off and on.
+/* Leadline: what is on the air, and how good the network is. Three things to know: KNOB 1 (or SELECT) chooses, SEQ is
+ * OK, HOME goes back; the foot of each page says what SEQ does, and only the buttons that do something are lit.
+ *   the main page   not joined: Wi-Fi and Bluetooth, counted live; joined: the verdict on the network, and the way on
+ *   lists           Wi-Fi (SEQ joins), Bluetooth (SEQ follows one by ear); each ping the stronger, the higher
+ *   joined          lan.c measures, devices.c finds the devices, pages.c draws
+ *   system          theme, sound, brightness: kept in flash. The network and its password never are.
  * Part of fm1-base's unity build, after the platform (gfx.c is in scope). */
+#include "look.c"
 #define NET_MAX 48u                      /* networks kept; the weakest makes room */
 #define OLD_MS 6000u                     /* not heard for this long: shown dim */
 #define GONE_MS 30000u                   /* and this long: dropped */
@@ -13,8 +15,6 @@
 #define BT_PING_MS 3000u                 /* a Bluetooth device says itself many times a second */
 #define TRACK_MS 90u                     /* the tracked one at nearly every beacon heard (they come each 100 ms) */
 #define ROWS 5
-#define ROW_H 36
-#define TOP_H 24
 
 static void wc_scan_clear(void);         /* device/wifi_own.c: its table holds 12, so it is emptied every frame here */
 
@@ -30,13 +30,14 @@ static struct net list[2][NET_MAX];      /* Wi-Fi, Bluetooth */
 static uint32_t count[2];
 #define nets list[ui.bt]
 #define n_nets count[ui.bt]
-enum { P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP };
+enum { P_HOME, P_WIFI, P_BT, P_ENTRY, P_NET, P_LAN, P_QUAL, P_COMP, P_SYS };
 static struct {
     uint8_t page, joined;                /* joined: an address, the measuring runs */
     uint32_t lost_t;                     /* the network went: said for a moment */
     uint32_t btn, sorted, drawn;
-    int32_t sel, top;
-    uint8_t frozen, quiet;
+    int32_t sel, top, hsel, htop, ssel;  /* the lists', the main page's, the system page's */
+    uint32_t turn_t;                     /* the main page: since when the radio is on this one */
+    uint8_t quiet;
     uint8_t bt, bt_on, bt_asked;         /* the Bluetooth list; its scan runs; Bluetooth switched on for it */
     uint8_t track, track_id[6];          /* REC held: the one that pings */
 } ui;
@@ -52,7 +53,8 @@ void app_wifi_store_dirty(void) {}
 #define PING_GAP 12u                     /* blocks between two pings */
 #define STEPS 16                         /* C4 .. C7, pentatonic */
 static struct { uint32_t ph, inc, env, amp, at; } voice[VOICES];   /* env: Q24 */
-static volatile uint8_t pq[PQ], pq_in, pq_out, mute;
+static volatile uint8_t pq[PQ], pq_in, pq_out;
+#define mute set.silent
 static uint32_t ping_gap;
 #ifdef PLAT_HOST
 static uint32_t host_queued;
@@ -83,7 +85,7 @@ static void ping_start(uint32_t k)
     voice[v].amp = 10u + 2u * k;         /* (70 ms apart, the loudest together reach half scale) */
     voice[v].at = 0;
 }
-void app_init(void) {}
+void app_init(void) { set_load(); }
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i, v;
@@ -135,6 +137,8 @@ static void tick_sound(uint32_t h, uint32_t ms);
 /* ---- the networks */
 static void net_ping(struct net *n, int fresh, uint32_t now)
 {
+    if (ui.page != P_WIFI && ui.page != P_BT)
+        return;                          /* (the main page counts in silence) */
     if (ui.track && memcmp(n->ap.bssid, ui.track_id, 6))
         return;
     if (!fresh && now - n->pinged < (ui.track ? TRACK_MS : ui.bt ? BT_PING_MS : PING_MS))
@@ -226,7 +230,7 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
 {
     struct plat_wifi_ap a;
     uint32_t i, k, end, weak;
-    if (!ui.bt || ui.frozen || n < 8u || pdu[1] < 6u || 2u + pdu[1] > n)
+    if (!ui.bt || n < 8u || pdu[1] < 6u || 2u + pdu[1] > n)
         return;
     memset(&a, 0, sizeof a);
     for (i = 0; i < 6u; i++)
@@ -270,16 +274,11 @@ void app_ble_scan_report(const uint8_t *pdu, uint32_t n, uint32_t rssi)   /* mai
         }
     net_hear(&a, plat_ms());
 }
-static void page_go(uint32_t page)
+static void radio_bt(int bt)             /* the one radio: Bluetooth's scan, or Wi-Fi's */
 {
-    int bt = page == P_BT;
-    ui.page = (uint8_t)page;
-    ui.drawn = 0;
-    ui.track = ui.frozen = 0;
     if (bt == ui.bt)
         return;
     ui.bt = (uint8_t)bt;
-    ui.sel = ui.top = 0;
     if (bt) {
         plat_wifi_scanning(0);           /* (its round ends first: bt_poll) */
     } else {
@@ -289,6 +288,20 @@ static void page_go(uint32_t page)
         if (!ui.joined)
             wc_scan_clear();
     }
+}
+static void page_go(uint32_t page)
+{
+    if (ui.page == P_SYS && set_t)
+        set_save();
+    if (page == P_WIFI || page == P_BT || page == P_HOME) {
+        radio_bt(page == P_BT);
+        if (ui.page == P_HOME)
+            ui.sel = ui.top = 0;
+    }
+    ui.page = (uint8_t)page;
+    ui.turn_t = plat_ms();
+    ui.drawn = 0;
+    ui.track = 0;
 }
 static void bt_poll(void)                /* one radio: the Bluetooth scan starts once the Wi-Fi round is over */
 {
@@ -302,130 +315,188 @@ static void bt_poll(void)                /* one radio: the Bluetooth scan starts
     ui.bt_on = plat_ble_device() == BLE_DEV_SCANNING;
 }
 
-/* ---- the screen */
-#define C_TEAL RGB(79, 209, 197)
-#define C_ORANGE RGB(255, 138, 61)
-#define C_BLUE RGB(96, 165, 250)         /* the Bluetooth page's own */
-#define HOLD (ui.frozen || (ui.joined && !ui.bt))   /* the list stands still */
-#ifdef PLAT_WEB
-#define LOGO_TEXT (ui.bt ? "bluetooth demo" : "wi-fi demo")
-#else
-#define LOGO_TEXT (ui.bt ? "bluetooth" : "wi-fi")
-#endif
-static char *put(char *d, const char *s)
-{
-    while (*s)
-        *d++ = *s++;
-    *d = 0;
-    return d;
-}
-static int32_t text_len(const char *s)   /* (the FM-1 build has no strlen) */
-{
-    int32_t n = 0;
-    while (s[n])
-        n++;
-    return n;
-}
-static char *put_int(char *d, int32_t v)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    if (v < 0)
-        *d++ = '-';
-    do
-        t[n++] = (char)('0' + u % 10u);
-    while ((u /= 10u) != 0u);
-    while (n)
-        *d++ = t[--n];
-    *d = 0;
-    return d;
-}
+/* ---- the lists */
 static int32_t dbm(const struct net *n) { return (n->dbm16 - 8) / 16; }
-static const char *sec_name(uint32_t s) { return s == PLAT_WIFI_SEC_OPEN ? "open" : s == PLAT_WIFI_SEC_PSK ? "WPA2" : "other"; }
-/* two sizes, both to be read at arm's length: FONT_M (24) for what matters, FONT_B (16, bold) for the rest */
-#define C_LAB RGB(190, 190, 198)
-static void text_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_B, s), y, &FONT_B, s, c); }
-static void big_right(int32_t x, int32_t y, const char *s, uint16_t c) { cv_text(x - text_w(&FONT_M, s), y, &FONT_M, s, c); }
-
+static const char *sec_name(uint32_t s) { return s == PLAT_WIFI_SEC_OPEN ? "open" : s == PLAT_WIFI_SEC_PSK ? "WPA2" : "other security"; }
+static char *put_mac(char *d, const uint8_t *m)
+{
+    static const char HEX[] = "0123456789ABCDEF";
+    int i;
+    for (i = 0; i < 6; i++) {
+        *d++ = HEX[m[i] >> 4];
+        *d++ = HEX[m[i] & 15u];
+        if (i < 5)
+            *d++ = ':';
+    }
+    *d = 0;
+    return d;
+}
 static uint32_t my_addr(void);
-#include "lan.c"
 static void page_go(uint32_t page);
+static void net_leave(void);
+#include "lan.c"
 #include "pages.c"
 #include "devices.c"
 
-static void draw_row(int32_t r, uint32_t now)
+static const char *radio_says(void)      /* something to know before the count, 0: nothing */
 {
-    int32_t i = ui.top + r, w, v, k;
-    char t[36];
-    cv_begin(240, ROW_H, C_BLACK);
-    if (i < (int32_t)n_nets) {
-        const struct net *n = &nets[i];
-        int old = !HOLD && now - n->heard > OLD_MS;
-        uint16_t c = old ? C_DIM : ui.bt ? C_BLUE : dbm(n) >= -60 ? C_TEAL : dbm(n) >= -75 ? C_ORANGE : C_GRAY;
-        if (i == ui.sel)
-            cv_rect(0, 0, 240, ROW_H - 2, C_LINE);
-        ssid_text(t, n->ap.ssid, n->ap.ssid_len);
-        k = text_len(t);
-        if (ui.bt && n->ap.sec != BT_NAMED)
-            k = (int32_t)(put(t, KIND[n->ap.ch].name) - t);
-        while (k > 1 && text_w(&FONT_M, t) > 176)   /* too long: cut, two dots */
-            put(t + --k - 1, "..");
-        cv_text(6, 2, &FONT_M, t, old ? C_DIM : ui.bt && n->ap.sec != BT_NAMED ? C_LAB : C_WHITE);
-        put_int(t, ui.bt ? (dbm(n) + 95) * 100 / 60 : dbm(n));
-        big_right(234, 2, t, c);
-        v = dbm(n) + 95;                 /* the bar: -95 .. -30 dBm */
-        w = (v < 0 ? 0 : v > 65 ? 65 : v) * 228 / 65;
-        cv_rect(6, ROW_H - 7, w, 3, c);
-    }
-    cv_blit(0, (uint32_t)(TOP_H + r * ROW_H));
-}
-static void draw(uint32_t now)
-{
-    static const char HEX[] = "0123456789ABCDEF";
-    char t[48], *p;
-    int32_t r;
     int st = plat_wifi_state();
-    if (ui.sel >= (int32_t)n_nets)
-        ui.sel = n_nets ? (int32_t)n_nets - 1 : 0;
-    if (ui.sel < ui.top)
-        ui.top = ui.sel;
-    if (ui.sel >= ui.top + ROWS)
-        ui.top = ui.sel - ROWS + 1;
-    if (ui.top > 0 && ui.top + ROWS > (int32_t)n_nets)
-        ui.top = (int32_t)n_nets > ROWS ? (int32_t)n_nets - ROWS : 0;
-    cv_begin(240, TOP_H, C_BLACK);
-    cv_text(6, 3, &FONT_B, LOGO_TEXT, ui.bt ? C_BLUE : C_TEAL);
-    p = put_int(t, (int32_t)n_nets);
-    put(put(p, ui.bt ? " device" : " network"), n_nets == 1u ? "" : "s");
-    {
-        int bad = st == WIFI_FAILED && plat_wifi_fail() == WIFI_FAIL_RADIO, gone = ui.lost_t && now - ui.lost_t < 5000u;
-        text_right(234, 3, bad ? "radio failed" : gone ? "network lost" : ui.joined && !ui.bt ? "joined" :
-                   st < WIFI_ON && !n_nets ? "starting radio" : ui.frozen ? "frozen" : ui.track ? "tracking" : mute ? "sound off" : t,
-                   bad || gone || ui.frozen || ui.track || mute ? C_ORANGE : C_LAB);
-    }
-    cv_rect(0, TOP_H - 2, 240, 1, C_LINE);
-    cv_blit(0, 0);
-    for (r = 0; r < ROWS; r++)
-        draw_row(r, now);
-    cv_begin(240, 240 - TOP_H - ROWS * ROW_H, C_BLACK);
-    cv_rect(0, 0, 240, 1, C_LINE);
-    if (ui.sel < (int32_t)n_nets) {      /* the picked one: its address, channel and security */
-        const struct net *n = &nets[ui.sel];
-        for (r = 0, p = t; r < 6; r++) {
-            *p++ = HEX[n->ap.bssid[r] >> 4];
-            *p++ = HEX[n->ap.bssid[r] & 15u];
-            *p++ = r < 5 ? ':' : 0;
+    return st == WIFI_FAILED && plat_wifi_fail() == WIFI_FAIL_RADIO ? "! radio failed" :
+           ui.lost_t && plat_ms() - ui.lost_t < 8000u ? "! network lost" :
+           st < WIFI_ON && !count[0] ? "starting radio" : 0;
+}
+static void page_list(void)
+{
+    char t[40], a[40], b[40], c[24];
+    int32_t i, y = TOP_H, n = (int32_t)n_nets;
+    uint32_t now = plat_ms();
+    ui.sel = clamp(ui.sel, 0, n ? n - 1 : 0);
+    ui.top = window_top(ui.top, ui.sel, n, ROWS);
+    put(put(put_int(t, n), ui.bt ? " device" : " network"), n == 1 ? "" : "s");
+    head(ui.bt ? "Bluetooth" : "Wi-Fi", radio_says() ? radio_says() : ui.track ? "following one" : mute ? "sound off" : t, ui.bt ? T_BT : T_GOOD);
+    for (i = ui.top; i < n && i < ui.top + ROWS; i++) {
+        const struct net *w = &nets[i];
+        int old = now - w->heard > OLD_MS, known = !ui.bt || w->ap.sec == BT_NAMED;
+        struct row r = {t, c, a, b, 0, 0, 0};
+        int32_t v = dbm(w) + 95;         /* -95 .. -30 dBm */
+        if (known)
+            ssid_text(t, w->ap.ssid, w->ap.ssid_len);
+        else
+            put(t, KIND[w->ap.ch].name);
+        put_int(c, ui.bt ? v * 100 / 60 : dbm(w));
+        r.c = old ? T_DIM : known ? T_TEXT : T_LAB;
+        r.rc = old ? T_DIM : ui.bt ? T_BT : dbm(w) >= -75 ? T_GOOD : T_WARN;
+        r.bar = (v < 0 ? 0 : v > 65 ? 65 : v) * 228 / 65;
+        if (ui.bt) {
+            b[0] = 0;
+            if (known && w->ap.ch)
+                put(a, KIND[w->ap.ch].name);
+            else
+                put_mac(a, w->ap.bssid);
+        } else {
+            put(put(a, w->ap.sec == PLAT_WIFI_SEC_OPEN ? "! " : ""), sec_name(w->ap.sec));
+            put_int(put(b, "channel "), w->ap.ch);
         }
-        cv_text(6, 10, &FONT_B, t, C_LAB);
-        if (!ui.bt) {
-            p = put(put_int(put(t, "ch "), n->ap.ch), "  ");
-            put(p, sec_name(n->ap.sec));
-            text_right(234, 10, t, n->ap.sec == PLAT_WIFI_SEC_OPEN ? C_ORANGE : C_LAB);
-        } else if (n->ap.sec == BT_NAMED && n->ap.ch)
-            text_right(234, 10, KIND[n->ap.ch].name, C_LAB);
+        y = row_draw(y, i == ui.sel, &r);
     }
-    cv_blit(0, (uint32_t)(TOP_H + ROWS * ROW_H));
+    more(ui.top, n, ROWS, TOP_H);
+    if (!n)
+        cv_text(8, 100, &FONT_M, "Listening ...", T_LAB);
+    foot(!n ? 0 : ui.bt ? ui.track ? "stop" : "follow by ear" : "connect", "HOME: back");
+}
+
+/* ---- the main page */
+enum { M_WIFI, M_BT, M_QUAL, M_LAN, M_NET, M_LEAVE, M_SYS };
+static const struct { const char *name, *what; } MENU[] = {
+    {"Wi-Fi", "networks around you"}, {"Bluetooth", "devices around you"}, {"Quality", "how good the connection is"},
+    {"Devices", "what is on this network"}, {"Addresses", "yours, the router's, outside"}, {"Disconnect", "leave this network"},
+    {"System", "theme, sound, brightness"},
+};
+static const uint8_t M_OFF[] = {M_WIFI, M_BT, M_SYS}, M_ON[] = {M_QUAL, M_LAN, M_NET, M_BT, M_LEAVE, M_SYS};
+static const uint8_t *menu(int32_t *n)
+{
+    *n = ui.joined ? (int32_t)sizeof M_ON : (int32_t)sizeof M_OFF;
+    return ui.joined ? M_ON : M_OFF;
+}
+static void page_home(void)
+{
+    int32_t n, i, y = TOP_H, vis = ROWS;
+    const uint8_t *m = menu(&n);
+    char t[40], c[16], *p;
+    if (ui.joined) {                     /* first of all: is it good? */
+        const char *a, *b;
+        int warn = q_verdict(&a, &b);
+        struct qs g, o;
+        ssid_text(t, ent.ap.ssid, ent.ap.ssid_len);
+        fit(t, &FONT_B, 160);
+        put(put_int(c, plat_wifi_rssi()), " dBm");
+        head(t, c, T_LAB);
+        put(put(t, warn ? "! " : ""), a);
+        cv_text(6, 27, &FONT_M, t, warn ? T_WARN : T_GOOD);
+        q_stats(H_GW, &g);
+        q_stats(H_CF, &o);
+        if (!warn && g.n && o.n) {
+            p = put(put_int(put(t, "router "), (int32_t)g.mean), " ms, outside ");
+            put(put_int(p, (int32_t)o.mean), " ms");
+            b = t;
+        }
+        cv_text(6, 53, &FONT_B, b, T_LAB);
+        cv_rect(0, 74, 240, 1, T_LINE);
+        y = 77;
+        vis = 3;
+    } else
+        head("leadline", radio_says() ? radio_says() : "not connected", T_GOOD);
+    ui.hsel = clamp(ui.hsel, 0, n - 1);
+    ui.htop = window_top(ui.htop, ui.hsel, n, vis);
+    more(ui.htop, n, vis, y);
+    for (i = ui.htop; i < n && i < ui.htop + vis; i++) {
+        struct row r = {MENU[m[i]].name, c, MENU[m[i]].what, 0, T_TEXT, m[i] == M_BT ? T_BT : T_GOOD, -1};
+        c[0] = 0;
+        if (!ui.joined && m[i] <= M_BT && count[m[i]])
+            put_int(c, (int32_t)count[m[i]]);
+        else if (m[i] == M_LAN && dv.n)
+            put_int(c, (int32_t)dv.n);
+        y = row_draw(y, i == ui.hsel, &r);
+    }
+    foot("open", mute ? "sound off" : 0);
+}
+static void home_open(void)
+{
+    static const uint8_t TO[] = {P_WIFI, P_BT, P_COMP, P_LAN, P_NET, P_HOME, P_SYS};
+    int32_t n;
+    uint32_t k = menu(&n)[ui.hsel];
+    if (k == M_LEAVE)
+        net_leave();
+    else {
+        page_go(TO[k]);
+    }
+}
+
+/* ---- the system page */
+enum { S_THEME, S_SOUND, S_BRIGHT, S_ABOUT, S_ROWS };
+static void page_system(void)
+{
+    static const char *const NAME[] = {"Theme", "Sound", "Brightness", "About"}, *const BR[] = {"25%", "50%", "75%", "100%"};
+    int32_t i, y = TOP_H;
+    head("System", set_t ? "saving ..." : "saved", T_GOOD);
+    for (i = 0; i < S_ROWS; i++) {
+        struct row r = {NAME[i], "", "", 0, T_TEXT, T_GOOD, -1};
+        if (i == S_THEME) {
+            r.name = i == ui.ssel ? TH.name : NAME[i];
+            r.sub = TH.what;
+            r.sub2 = "theme";
+        } else if (i == S_SOUND) {
+            r.right = mute ? "off" : "on";
+            r.sub = "pings and ticks";
+            r.sub2 = "volume: MASTER";
+        } else if (i == S_BRIGHT) {
+            r.right = BR[set.bright];
+            r.sub = "of the screen";
+        } else {
+            r.right = APP_VERSION;
+            r.sub = "GPL-3.0";
+            r.sub2 = "github.com/delirioux";
+        }
+        y = row_draw(y, i == ui.ssel, &r);
+    }
+    for (i = 0; i < 6; i++) {            /* the theme's colours */
+        const uint16_t C[] = {T_TEXT, T_GOOD, T_WARN, T_BT, TH.two, TH.three};
+        cv_rect(8 + i * 38, y + 8, 32, 14, C[i]);
+    }
+    foot(ui.ssel == S_ABOUT ? 0 : "change", "HOME: back");
+}
+static void sys_ok(void)
+{
+    if (ui.ssel == S_THEME)
+        set.theme = (uint8_t)((set.theme + 1u) % THEMES);
+    else if (ui.ssel == S_SOUND)
+        set.silent = !set.silent;
+    else if (ui.ssel == S_BRIGHT) {
+        set.bright = (uint8_t)((set.bright + 1u) % 4u);
+        plat_backlight(4u + 4u * set.bright);
+    } else
+        return;
+    set_changed();
 }
 
 #ifdef PLAT_HOST
@@ -488,7 +559,7 @@ static int net_up(void) { return plat_wifi_state() == WIFI_CONNECTED; }
 #endif
 static void tick_sound(uint32_t h, uint32_t ms)   /* an answer heard: a steady beat is a good line */
 {
-    if (ui.page == P_COMP || (ui.page == P_QUAL && h == lan.sel))
+    if ((ui.page == P_COMP && h < H_CMP) || (ui.page == P_QUAL && h == lan.sel))
         ping(-40 - (int32_t)(ms > 100u ? 50u : ms / 2u));
 }
 static void net_leave(void)
@@ -501,7 +572,9 @@ static void net_leave(void)
     dev_stop();
     ui.joined = 0;
     wc_scan_clear();
-    page_go(P_WIFI);
+    count[0] = count[1] = 0;
+    ui.hsel = ui.htop = 0;
+    page_go(P_HOME);
 }
 static void net_poll(void)
 {
@@ -512,8 +585,8 @@ static void net_poll(void)
         entry_wipe();
         lan_start();
         dev_start();
-        if (ui.page == P_ENTRY)
-            page_go(P_NET);
+        ui.hsel = ui.htop = 0;
+        page_go(P_HOME);
     } else if (ui.joined && !net_up()) {
         uint32_t t = plat_ms();
         net_leave();
@@ -529,74 +602,80 @@ static void net_poll(void)
 }
 
 /* ---- input and the main loop */
-static void home_next(void)              /* HOME: Wi-Fi, Bluetooth; joined: and the network, its devices, the quality, the three compared */
+static void back(void)                   /* HOME: one step */
 {
-    page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_WIFI ? P_BT : ui.page == P_BT && ui.joined ? P_NET :
-            ui.page == P_NET ? P_LAN : ui.page == P_LAN ? P_QUAL : ui.page == P_QUAL ? P_COMP : P_WIFI);
+    page_go(ui.page == P_ENTRY ? P_WIFI : ui.page == P_QUAL && lan.from_list ? P_LAN : P_HOME);
 }
 static void list_input(uint32_t btn, uint32_t down, int32_t e)
 {
-    if (down >> B_PLAY & 1u)
-        ui.frozen = (uint8_t)!ui.frozen;
-    if ((down >> B_REC & 1u) && ui.sel < (int32_t)n_nets) {
+    int some = ui.sel < (int32_t)n_nets;
+    if (some && ((down >> B_REC & 1u) || ((down >> B_SEQ & 1u) && ui.bt && !ui.track))) {   /* follow: REC held, or SEQ for a Bluetooth one */
         memcpy(ui.track_id, nets[ui.sel].ap.bssid, 6);
-        ui.track = 1;
-    }
-    if (!(btn >> B_REC & 1u))
+        ui.track = down >> B_REC & 1u ? 1 : 2;
+    } else if ((ui.track == 1 && !(btn >> B_REC & 1u)) || (ui.track == 2 && ((down >> B_SEQ & 1u) || e)))
         ui.track = 0;
-    if (e && !ui.track) {
-        ui.sel += e;
-        ui.sel = ui.sel < 0 ? 0 : ui.sel >= (int32_t)n_nets ? (n_nets ? (int32_t)n_nets - 1 : 0) : ui.sel;
-        ui.drawn = 0;
-    }
-    if ((down >> B_SEQ & 1u) && !ui.bt) {
-        if (ui.joined)
-            page_go(P_NET);
-        else if (ui.sel < (int32_t)n_nets && plat_wifi_state() >= WIFI_ON) {
-            entry_open(&nets[ui.sel].ap);
-            page_go(P_ENTRY);
-        }
+    if (!ui.track)
+        ui.sel = clamp(ui.sel + e, 0, n_nets ? (int32_t)n_nets - 1 : 0);
+    if ((down >> B_SEQ & 1u) && !ui.bt && some && plat_wifi_state() >= WIFI_ON) {
+        entry_open(&nets[ui.sel].ap);
+        page_go(P_ENTRY);
     }
 }
 static void input(void)
 {
-    uint32_t btn = plat_buttons(), down = btn & ~ui.btn, k, lit;
-    int32_t e[NE], any = 0;
+    uint32_t btn = plat_buttons(), down = btn & ~ui.btn, k, lit, ok;
+    int32_t e[NE], any = 0, turn;
     for (k = 0; k < NE; k++)
         any |= e[k] = plat_enc((int)k);
     ui.btn = btn;
-    if ((down >> B_OCTDN & 1u) && ui.page != P_ENTRY)   /* (there it is the small letters) */
-        mute = (uint8_t)!mute;
+    turn = e[EN_K1] + e[EN_SELECT];      /* (SELECT too: for the left hand, and who is used to it) */
+    ok = down >> B_SEQ & 1u;
+    if ((down >> B_OCTDN & 1u) && ui.page != P_ENTRY) {   /* (there it is the small letters) */
+        set.silent = !set.silent;
+        set_changed();
+    }
     if (down >> B_HOME & 1u) {
         if (ui.page == P_ENTRY) {
             if (ent.joining)
                 plat_wifi_leave();
             entry_wipe();
         }
-        home_next();
+        back();
+    } else if (ui.page == P_HOME) {
+        int32_t n;
+        (void)menu(&n);
+        ui.hsel = clamp(ui.hsel + turn, 0, n - 1);
+        if (ok)
+            home_open();
     } else if (ui.page == P_ENTRY) {
+        e[EN_K1] = turn;
         entry_input(down, e);
-    } else if (ui.page <= P_BT) {
-        list_input(btn, down, e[EN_SELECT]);
-    } else if (ui.page == P_NET && (down >> B_SEQ & 1u)) {
-        net_leave();
-    } else if (ui.page == P_QUAL && e[EN_SELECT]) {
-        lan.sel = (uint8_t)clamp((int32_t)lan.sel + e[EN_SELECT], 0, host[H_DEV].ip ? H_DEV : H_GG);
+    } else if (ui.page == P_WIFI || ui.page == P_BT) {
+        list_input(btn, down, turn);
     } else if (ui.page == P_LAN) {
-        dev_input(down, e[EN_SELECT]);
+        dev_input(down, turn);
+    } else if (ui.page == P_SYS) {
+        ui.ssel = clamp(ui.ssel + turn, 0, S_ROWS - 1);
+        if (ok)
+            sys_ok();
+    } else if ((ui.page == P_QUAL || ui.page == P_COMP) && turn) {   /* all of them, then one by one */
+        int32_t v = clamp((ui.page == P_COMP ? 0 : lan.sel + 1) + turn, 0, host[H_DEV].ip ? H_DEV + 1 : H_GG + 1);
+        lan.from_list = 0;
+        if (v)
+            lan.sel = (uint8_t)(v - 1);
+        ui.page = v ? P_QUAL : P_COMP;
     }
     if (down || any)
         ui.drawn = 0;
     if (ui.page == P_ENTRY)
-        lit = ent.set == 0 ? 1u << B_OCTDN : ent.set == 1 ? 1u << B_OCTUP : 0u;
+        lit = (ent.set == 0 ? 1u << B_OCTDN : ent.set == 1 ? 1u << B_OCTUP : 0u) | (entry_ready() ? 1u << B_PLAY : 0u) |
+              (ent.joining ? 0u : 1u << B_SEQ) | (ent.n ? 1u << B_REC : 0u);
     else
-        lit = mute ? 0u : 1u << B_OCTDN;
-    if (ui.page == P_ENTRY ? entry_ready() : ui.page <= P_BT && !HOLD)
-        lit |= 1u << B_PLAY;
-    if (ui.page == P_LAN)
-        lit |= 1u << B_PLAY;
-    if (ui.page == P_ENTRY || ui.page == P_NET || ui.page == P_WIFI || ui.page == P_LAN)
-        lit |= 1u << B_SEQ;
+        lit = (mute ? 0u : 1u << B_OCTDN) |
+              (ui.page == P_HOME || ((ui.page == P_WIFI || ui.page == P_BT) && n_nets) || (ui.page == P_LAN && dv.n) ||
+               (ui.page == P_SYS && ui.ssel != S_ABOUT) ? 1u << B_SEQ : 0u);
+    if (ui.page != P_HOME)
+        lit |= 1u << B_HOME;
     plat_leds(btn | lit, 0);
 }
 void app_input_only(void)
@@ -607,11 +686,13 @@ void app_input_only(void)
 void app_ui_init(void)
 {
     plat_wifi_mode(WIFI_MODE_MAN);       /* the radio up, nothing joined */
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    plat_backlight(4u + 4u * set.bright);
+    lcd_fill(0, 0, 240, 240, T_BACK);
 }
 void app_frame(void)
 {
     uint32_t now = plat_ms();
+    int scan;
     input();
     net_poll();
     if (ui.bt)
@@ -620,9 +701,23 @@ void app_frame(void)
         plat_ble_enable(0);              /* the radio is up: Bluetooth stops advertising, the radio is the scan's */
         ui.quiet = 1;
     }
-    plat_wifi_scanning(ui.page == P_WIFI && !HOLD);
-    if (ui.page <= P_BT && !HOLD) {
-        if (!ui.bt)
+    if (ui.page == P_HOME && !ui.joined) {   /* the main page counts both: a round or two of Wi-Fi, three seconds of Bluetooth */
+        if (plat_wifi_state() < WIFI_ON)
+            ui.turn_t = now;             /* (the radio is starting) */
+        if (!ui.bt && now - ui.turn_t >= 4500u && plat_wifi_state() >= WIFI_ON && plat_wifi_state() != WIFI_FAILED) {
+            radio_bt(1);
+            ui.turn_t = now;
+        } else if (ui.bt && !ui.bt_on && now - ui.turn_t < 6000u) {
+            ;                            /* (Bluetooth is starting) */
+        } else if (ui.bt && now - ui.turn_t >= 6000u) {
+            radio_bt(0);
+            ui.turn_t = now;
+        }
+    }
+    scan = !ui.joined && (ui.page == P_HOME || ui.page == P_WIFI) && !ui.bt;
+    plat_wifi_scanning(scan);
+    if (scan || ui.bt) {
+        if (scan)
             harvest(now);
         if (now - ui.sorted >= 1000u) {
             ui.sorted = now;
@@ -635,12 +730,14 @@ void app_frame(void)
             nets_sort(now);
         }
     }
+    if (set_t && now - set_t >= 1500u && ui.page != P_SYS)   /* (the system page saves as it is left, or after a while) */
+        set_save();
+    else if (set_t && now - set_t >= 3000u)
+        set_save();
     if ((!ui.drawn || now - ui.drawn >= 200u) && !lan_busy()) {
+        static void (*const PAGE[])(void) = {page_home, page_list, page_list, page_entry, page_net, page_devices, page_quality, page_compare, page_system};
         ui.drawn = now ? now : 1u;
-        if (ui.page <= P_BT)
-            draw(now);
-        else
-            page_draw(ui.page == P_ENTRY ? page_entry : ui.page == P_NET ? page_net : ui.page == P_LAN ? page_devices : ui.page == P_QUAL ? page_quality : page_compare);
+        page_draw(PAGE[ui.page]);
     }
 }
 
@@ -675,8 +772,14 @@ int app_expect(const char *what, int *got)
         *got = 1;
     } else if (!strcmp(what, "sel"))
         *got = (int)ui.sel;
-    else if (!strcmp(what, "frozen"))
-        *got = ui.frozen;
+    else if (!strcmp(what, "wifi_count"))
+        *got = (int)count[0];
+    else if (!strcmp(what, "bt_count"))
+        *got = (int)count[1];
+    else if (!strcmp(what, "theme"))
+        *got = set.theme;
+    else if (!strcmp(what, "following"))
+        *got = ui.track != 0;
     else if (!strcmp(what, "top_dbm"))
         *got = n_nets ? (int)dbm(&nets[0]) : 0;
     else if (!strcmp(what, "queued")) {  /* the pings asked for since the last time */

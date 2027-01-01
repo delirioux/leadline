@@ -10,9 +10,9 @@
 #define APP_BLOCK 256u
 #define APP_BLE_AT_BOOT 0                /* the scan starts the radio; no Bluetooth of its own */
 
-/* the store: the panel calibration and the radio's address. The Wi-Fi record stays in RAM: no network is ever kept */
-enum { OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
-#define APP_STORE_MAP {0xDC000u, 0xDE000u}
+/* the store: the settings (theme, sound, brightness), the panel calibration and the radio's address. The Wi-Fi record stays in RAM: no network is ever kept */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
 #define APP_WIFI_STORE
 uint8_t *app_wifi_store(void);
 void app_wifi_store_dirty(void);
