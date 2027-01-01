@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Builds Leadline with fm1-base's pinned toolchain, runs the simulator checks and puts the installer on GitHub Pages.
+# Until there is a release, the site is dev's test build. Pages: source "GitHub Actions", dev allowed in github-pages.
+name: Firmware
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: "0.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Python packages
+        run: pip install Pillow fonttools
+      - name: Toolchain, SDK files and Zig (pinned by checksum)
+        run: base/tools/setup_toolchain.sh --only jieli,ac79-sdk,zig
+      - name: Simulator checks
+        run: |
+          python3 base/tools/build.py app --host
+          app/build/host/leadline_host tests/scan.txt app/build/host
+      - name: Firmware and browser version
+        run: |
+          python3 base/tools/build.py app --release "$VERSION"
+          python3 base/tools/build.py app --web --release "$VERSION"
+      - name: Site
+        run: python3 base/tools/make_site.py app "app/build/leadline-$VERSION.fwsc" "$VERSION" _site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leadline-firmware
+          path: app/build/leadline-*.fwsc
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  pages:
+    needs: build
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

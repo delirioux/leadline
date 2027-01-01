@@ -17,3 +17,6 @@ credits = "Built on fm1-base by Charles Vestal, with Henri David's open Wi-Fi st
 author = "delirioux"
 description = "A pocket Wi-Fi scanner for the FM-1, sounding out the networks around you."
 tags = ["utility"]
+install = "https://delirioux.github.io/leadline/install/"
+site = "https://delirioux.github.io/leadline/"
+screenshot = "docs/screen-scan.png"

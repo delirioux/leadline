@@ -17,6 +17,12 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 - PLAY freezes the list, PLAY again goes on
 - 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
 
+## Install
+
+[delirioux.github.io/leadline](https://delirioux.github.io/leadline/) has the test build: install it from Chrome or Edge with the
+FM-1 on USB, or look at it in the browser with made-up networks. Back up first: installing replaces the firmware, and the
+radio's settings are kept at 0xDE000, where Felucca-based firmwares keep user presets.
+
 ## Build
 
     git clone --recurse-submodules -b dev https://github.com/delirioux/leadline
@@ -25,8 +31,7 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
     python3 tools/build.py ../app
     python3 tools/fm1_install.py ../app/build/leadline.fwsc
 
-The installer needs `mido` and `python-rtmidi`. Back up first: installing replaces the firmware, and the radio's settings
-are kept at 0xDE000, where Felucca-based firmwares keep user presets.
+The installer needs `mido` and `python-rtmidi`.
 
 ## The plan
 

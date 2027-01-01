@@ -103,6 +103,11 @@ static void harvest(uint32_t now)
 /* ---- the screen */
 #define C_TEAL RGB(79, 209, 197)
 #define C_ORANGE RGB(255, 138, 61)
+#ifdef PLAT_WEB
+#define LOGO_TEXT "leadline demo"
+#else
+#define LOGO_TEXT "leadline"
+#endif
 static char *put(char *d, const char *s)
 {
     while (*s)
@@ -171,10 +176,10 @@ static void draw(uint32_t now)
     if (ui.top > 0 && ui.top + ROWS > (int32_t)n_nets)
         ui.top = (int32_t)n_nets > ROWS ? (int32_t)n_nets - ROWS : 0;
     cv_begin(240, 36, C_BLACK);
-    cv_text(6, 2, &FONT_XS, "leadline", C_TEAL);
+    cv_text(6, 2, &FONT_XS, LOGO_TEXT, C_TEAL);
     p = put_int(t, (int32_t)n_nets);
     put(p, n_nets == 1u ? " network" : " networks");
-    text_right(234, 2, st == WIFI_FAILED ? "radio failed" : st < WIFI_ON ? "starting radio" : ui.frozen ? "frozen" : t,
+    text_right(234, 2, st == WIFI_FAILED ? "radio failed" : st < WIFI_ON && !n_nets ? "starting radio" : ui.frozen ? "frozen" : t,
                st == WIFI_FAILED || ui.frozen ? C_ORANGE : C_GRAY);
     cv_text(6, 19, &FONT_XS, "name", C_DIM);
     text_right(174, 19, "ch", C_DIM);
@@ -197,6 +202,29 @@ static void draw(uint32_t now)
     }
     cv_blit(0, (uint32_t)(36 + ROWS * ROW_H));
 }
+
+#ifdef PLAT_HOST
+/* made-up access points, for the tests, the screenshot and the browser's demo (there is no radio there) */
+static void crowd(uint32_t count, uint32_t wobble)
+{
+    static const char *const NAME[] = {"Harbour Office", "Guest", "workshop-iot", "Boathouse 2.4", "printer-setup",
+                                       "A very long network name indeed", "Crew", "lighthouse", "Galley", "Dock 7"};
+    static const uint8_t CH[] = {1, 6, 11, 6, 3, 1, 11, 13, 6, 9};
+    struct plat_wifi_ap a;
+    uint32_t i;
+    for (i = 0; i < count; i++) {
+        memset(&a, 0, sizeof a);
+        a.bssid[0] = 2;
+        a.bssid[5] = (uint8_t)i;
+        a.ch = CH[i % 10u];
+        a.sec = (uint8_t)(i % 10u == 1u ? PLAT_WIFI_SEC_OPEN : i % 10u == 3u ? PLAT_WIFI_SEC_OTHER : PLAT_WIFI_SEC_PSK);
+        a.rssi = (int8_t)(-41 - (int)i * 9 / 10 - (int)(i % 10u) * 3 + (wobble ? (int)((wobble * 7u + i * 5u) % 9u) - 4 : 0));
+        a.ssid_len = (uint8_t)strlen(NAME[i % 10u]);
+        memcpy(a.ssid, NAME[i % 10u], a.ssid_len);
+        net_hear(&a, plat_ms());
+    }
+}
+#endif
 
 /* ---- input and the main loop */
 static void input(void)
@@ -232,6 +260,9 @@ void app_frame(void)
         harvest(now);
         if (now - ui.sorted >= 1000u) {
             ui.sorted = now;
+#ifdef PLAT_WEB
+            crowd(14u, now / 1000u + 1u);
+#endif
             nets_sort(now);
         }
     }
@@ -252,23 +283,8 @@ int app_expect(const char *what, int *got)
         *got = ui.frozen;
     else if (!strcmp(what, "top_dbm"))
         *got = n_nets ? (int)dbm(&nets[0]) : 0;
-    else if (!strcmp(what, "crowd")) {   /* 60 made-up access points heard: the table's limit, and the screenshot */
-        static const char *const NAME[] = {"Harbour Office", "Guest", "workshop-iot", "Boathouse 2.4", "printer-setup",
-                                           "A very long network name indeed", "Crew", "lighthouse", "Galley", "Dock 7"};
-        static const uint8_t CH[] = {1, 6, 11, 6, 3, 1, 11, 13, 6, 9};
-        struct plat_wifi_ap a;
-        uint32_t i;
-        for (i = 0; i < 60u; i++) {
-            memset(&a, 0, sizeof a);
-            a.bssid[0] = 2;
-            a.bssid[5] = (uint8_t)i;
-            a.ch = CH[i % 10u];
-            a.sec = (uint8_t)(i % 10u == 1u ? PLAT_WIFI_SEC_OPEN : i % 10u == 3u ? PLAT_WIFI_SEC_OTHER : PLAT_WIFI_SEC_PSK);
-            a.rssi = (int8_t)(-41 - (int)i * 9 / 10 - (int)(i % 10u) * 3);
-            a.ssid_len = (uint8_t)strlen(NAME[i % 10u]);
-            memcpy(a.ssid, NAME[i % 10u], a.ssid_len);
-            net_hear(&a, plat_ms());
-        }
+    else if (!strcmp(what, "crowd")) {
+        crowd(60u, 0);
         *got = (int)n_nets;
     } else
         return 0;

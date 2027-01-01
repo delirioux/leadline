@@ -1,0 +1,17 @@
+# Leadline
+
+A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
+
+**Pre-alpha test build {{VERSION}}.** It has not been proven on an FM-1 yet. You install it at your own risk, and the
+installer can put M-VAVE's own firmware back. Back up first: the radio's settings are kept where Felucca-based firmwares
+keep user presets.
+
+- [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.
+- [Look at it in the browser](emu/), with made-up networks: a browser has no radio to scan with.
+- [Download {{PKG}}](firmware/{{PKG}}) for the command-line installer.
+- The [source](https://github.com/delirioux/leadline) is under GPL-3.0, built on
+  [fm1-base](https://github.com/charlesvestal/fm1-base).
+
+SELECT picks a network, PLAY freezes the list. It only listens: no network is joined and no password is kept. 2.4 GHz only.
+
+M-VAVE and FM-1 are trademarks of their owners. Leadline is not affiliated with M-VAVE.
