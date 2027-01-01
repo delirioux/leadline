@@ -2,8 +2,7 @@
 
 A pocket Wi-Fi scanner for the M-VAVE FM-1, sounding out the networks around you.
 
-**Version {{VERSION}}.** Made and tried on one FM-1, so it may have rough edges. You install it at your own risk, and the installer can
-put M-VAVE's own firmware back.
+The installer can put M-VAVE's own firmware back.
 
 **Back up first: everything on the FM-1 will be gone.** Presets, patterns, songs, samples and settings, of whatever firmware is
 on it now. Save what you want to keep with that firmware's own backup before you install.
