@@ -13,6 +13,7 @@ keep user presets.
   [fm1-base](https://github.com/charlesvestal/fm1-base).
 
 SELECT picks a network, PLAY freezes the list. Every network pings as it is heard, the stronger the higher; REC held pings
-the picked one only, OCT- turns the sound off and on. It only listens: no network is joined and no password is kept. 2.4 GHz only. HOME changes to the Bluetooth devices around and back.
+the picked one only, OCT- turns the sound off and on. SEQ joins a WPA2 network: its addresses and the quality of the
+connection. Nothing is kept when the FM-1 goes off. 2.4 GHz only. HOME changes to the Bluetooth devices around and back.
 
 M-VAVE and FM-1 are trademarks of their owners. Leadline is not affiliated with M-VAVE.

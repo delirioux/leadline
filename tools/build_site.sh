@@ -8,7 +8,10 @@ V="$(sed -n 's/^# version: *//p' "$D/app/fm1.toml")"
 [ -n "$V" ] || { echo "no '# version:' line in $D/app/fm1.toml"; exit 1; }
 "$D/base/tools/setup_toolchain.sh" --only jieli,ac79-sdk,zig
 python3 "$D/base/tools/build.py" "$D/app" --host
-"$D/app/build/host/leadline_host" "$D/tests/scan.txt" "$D/app/build/host"
+for T in "$D"/tests/*.txt; do "$D/app/build/host/leadline_host" "$T" "$D/app/build/host"; done
+if [ -f "$D/tests/arp_test.c" ]; then
+    cc -w -I"$D/base/wifi" -I"$D/app" "$D/tests/arp_test.c" -o "$D/app/build/arp_test" && "$D/app/build/arp_test"
+fi
 python3 "$D/base/tools/build.py" "$D/app" --release "$V"
 python3 "$D/base/tools/build.py" "$D/app" --web --release "$V"
 L="$D/app/site/landing.md"; cp "$L" "$L.keep"

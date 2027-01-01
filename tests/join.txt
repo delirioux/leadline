@@ -1,0 +1,115 @@
+# Joining: a wrong password is said and stays, put right it joins; the addresses, the quality, the verdicts
+wait 1500
+wifi_air rssi -50
+wifi_net HARBOUR Secret_123 6
+wait 5000
+expect nets 1
+tap SEQ
+wait 100
+expect page 2
+turn K2 4
+wait 40
+turn K1 8
+wait 40
+tap SEQ
+wait 60
+turn K2 -4
+wait 40
+turn K1 -4
+wait 40
+tap SEQ
+wait 60
+turn K1 -2
+wait 40
+tap SEQ
+wait 60
+turn K2 1
+wait 40
+turn K1 5
+wait 40
+tap SEQ
+wait 60
+turn K2 -1
+wait 40
+turn K1 -3
+wait 40
+tap SEQ
+wait 60
+turn K2 1
+wait 40
+turn K1 5
+wait 40
+tap SEQ
+wait 60
+turn K2 8
+wait 40
+turn K1 -3
+wait 40
+tap SEQ
+wait 60
+turn K2 -3
+wait 40
+turn K1 -5
+wait 40
+tap SEQ
+wait 60
+turn K1 1
+wait 40
+tap SEQ
+wait 60
+turn K1 2
+wait 40
+tap SEQ
+wait 60
+expect typed 10
+tap PLAY
+wait 30000
+expect page 2
+expect typed 10
+shot screen-password.png
+tap REC
+wait 60
+turn K1 -1
+wait 40
+tap SEQ
+wait 60
+expect typed 10
+tap PLAY
+wait 12000
+expect page 3
+expect typed 0
+wait 30000
+expect outside 7
+shot screen-network.png
+tap HOME
+wait 50000
+expect page 4
+expect grade0 0
+expect grade1 0
+expect grade2 0
+expect sounding 1
+expect slow1 1
+wait 3000
+expect dead1 1
+wait 4000
+turn SELECT 1
+wait 400
+shot screen-quality.png
+expect grade1 2
+tap HOME
+wait 400
+expect page 5
+shot screen-compare.png
+tap HOME
+wait 300
+expect page 0
+tap HOME
+wait 4000
+expect page 1
+expect nets 1
+tap HOME
+wait 200
+expect page 3
+wifi_net off
+wait 30000
+expect page 0

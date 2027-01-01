@@ -17,10 +17,29 @@ A leadline is the weighted line sailors used to sound the depth of the water. Th
 - PLAY freezes the list, PLAY again goes on
 - Each access point gives a sonar ping when it is heard: the stronger, the higher and louder
 - REC held: only the picked one pings; OCT- turns the sound off and on; MASTER is the volume
-- HOME changes to the Bluetooth devices around and back: by name where a device gives one, else its maker or kind
+- HOME goes on to the Bluetooth page: the devices around, by name where they give one, else by maker or kind
+- SEQ joins the picked network (WPA2), see below
 - 2.4 GHz only; hidden networks are not shown; the 48 strongest are kept
 
-## About the Bluetooth list
+## Joining a network
+
+![The password](docs/screen-password.png) ![The network](docs/screen-network.png) ![The quality](docs/screen-quality.png) ![Compared](docs/screen-compare.png)
+
+The password: K1 goes along the characters, K2 up and down, K4 from small letters to capitals, digits and signs. SEQ adds the
+character, REC wipes one, K3 moves the cursor, FX hides the text, PLAY joins, HOME gives up.
+
+Joined, HOME goes round Wi-Fi, Bluetooth and three more pages:
+
+- **network**: the address, gateway and DNS server, and the address outside; SEQ leaves the network
+- **quality**: one host's last 60 seconds, its time, jitter and loss; SELECT changes between the gateway, 1.1.1.1 and 8.8.8.8
+- **compare**: the three together, and what they say about where a problem is
+
+Each is asked once a second: the gateway with ARP, the other two with a DNS question, so a network that blocks DNS to the outside
+shows them as not answering. The times have the FM-1's own few milliseconds in them. On the Bluetooth page the measuring waits.
+
+The password and the network are kept in memory only: switched off, the FM-1 has forgotten them. Only join networks you may use.
+
+## About the Bluetooth page
 
 It shows Bluetooth Low Energy devices that announce themselves and can be connected to; beacons that only broadcast and
 classic Bluetooth are left out. It never connects or pairs. The signal is relative, 0 to 100, not dBm. A phone changes its
@@ -47,7 +66,7 @@ The installer needs `mido` and `python-rtmidi`.
 - A channel view that shows where it is crowded
 - Faster tracking of one access point, by staying on its channel
 
-It only listens: it joins no network and keeps no passwords.
+Until you join a network it only listens.
 
 ## Credits
 
