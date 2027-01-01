@@ -93,6 +93,9 @@ Leadline is for looking at networks and stays that: no synth, no radio player.
 Built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal (MPL-2.0), with Henri David's open Wi-Fi stack from
 [Optimist](https://github.com/w0ts/optimist). The makers of MAC addresses are from the IEEE's public registry.
 
+The keys that fill up with the progress bar while it installs are KarolGralewski's, in the update loader of
+[felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita (Hügelton Instruments), the board support under it all.
+
 ## Licence
 
 GPL-3.0, see [LICENSE](LICENSE).
